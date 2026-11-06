@@ -470,12 +470,21 @@ void SysRender3dImpl::addEntity(EntityId id, DModelPtr modelData)
 
   m_modelHandles.insert({ id, modelData->model });
 
+  uint16_t numLods = 0;
+  for (auto& submodel : model.submodels) {
+    size_t n = submodel->lods.size();
+    if (n > numLods) {
+      numLods = n;
+    }
+  }
+
   CModel item{
     .modelId = modelData->model.id(),
     .isInstanced = modelData->isInstanced,
     .colour = modelData->colour,
     .submodels{},
-    .numSubmodels = static_cast<uint32_t>(model.submodels.size())
+    .numSubmodels = static_cast<uint16_t>(model.submodels.size()),
+    .numLods = numLods
   };
 
   ASSERT(item.numSubmodels <= item.submodels.size(), "Max submodels exceeded");
@@ -587,7 +596,7 @@ size_t SysRender3dImpl::selectLod(float z, size_t lodLevels) const
 
   // TODO: Different distance thresholds per mesh?
 
-  float maxDistance = m_drawDistance * 0.25f;
+  float maxDistance = m_drawDistance * 0.05f;
   return std::min(static_cast<size_t>((z / maxDistance) * lodLevels), lodLevels - 1);
 }
 
@@ -639,7 +648,11 @@ void SysRender3dImpl::drawModels(uint32_t visibilityFlag)
 
       for (uint32_t submodelIdx = 0; submodelIdx < item.numSubmodels; ++submodelIdx) {
         auto& submodelData = item.submodels[submodelIdx];
-        size_t lodIdx = selectLod(z, submodelData.numLods);
+        size_t lodIdx = selectLod(z, item.numLods);
+        if (lodIdx >= submodelData.numLods) {
+          continue;
+        }
+
         auto& lod = submodelData.lods[lodIdx];
 
         if (isShadowPass && !lod.features.flags.test(MeshFeatures::CastsShadow)) {

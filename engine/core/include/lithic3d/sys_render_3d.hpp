@@ -33,7 +33,8 @@ struct CModel
   bool isInstanced = false;
   Vec4f colour = { 1.f, 1.f, 1.f, 1.f };
   std::array<SubmodelData, 12> submodels;
-  uint32_t numSubmodels = 0;
+  uint16_t numSubmodels = 0;
+  uint16_t numLods = 0;
   //render::RenderItemKey renderItemKey = 0;
 
   static constexpr ComponentTypeId TypeId = CModelTypeId;

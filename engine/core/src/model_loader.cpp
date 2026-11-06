@@ -504,18 +504,7 @@ void ModelLoaderImpl::loadMeshes(const std::vector<std::vector<char>>& dataBuffe
   const gltf::ModelDesc& modelDesc, Model& model, uint32_t maxInstances)
 {
   bool hasAnimations = modelDesc.armature.animations.size() > 0;
-
   std::map<std::string, std::vector<size_t>> submodelAssignments;
-
-  unsigned int numLods = 1;
-  for (auto& meshDesc : modelDesc.meshes) {
-    unsigned int lod = 0;
-    if (std::sscanf(meshDesc.name.c_str(), "LOD%u", &lod) == 1) {
-      if (lod + 1 > numLods) {
-        numLods = lod + 1;
-      }
-    }
-  }
 
   for (size_t i = 0; i < modelDesc.meshes.size(); ++i) {
     auto& meshDesc = modelDesc.meshes[i];
@@ -523,10 +512,10 @@ void ModelLoaderImpl::loadMeshes(const std::vector<std::vector<char>>& dataBuffe
     unsigned int lod = 0;
     std::string meshName;
     meshName.resize(32);
-    if (std::sscanf(meshDesc.name.c_str(), "LOD%u%31s", &lod, meshName.data()) == 2) {
+    if (std::sscanf(meshDesc.name.c_str(), "LOD%u_%31s", &lod, meshName.data()) == 2) {
       auto& list = submodelAssignments[meshName];
-      if (list.size() < numLods) {
-        list.resize(numLods);
+      if (list.size() < lod + 1) {
+        list.resize(lod + 1);
       }
       list[lod] = i;
     }
@@ -534,6 +523,8 @@ void ModelLoaderImpl::loadMeshes(const std::vector<std::vector<char>>& dataBuffe
       submodelAssignments[meshDesc.name] = { i };
     }
   }
+
+  // Not all submodels exist in all LODs
 
   for (auto& entry : submodelAssignments) {
     auto submodel = std::make_unique<Submodel>();

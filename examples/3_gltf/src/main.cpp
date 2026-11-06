@@ -12,8 +12,8 @@ class Demo : public Game
     Demo(Engine& engine);
 
     float gameViewportAspectRatio() const override { return 1.4f; }
-    void onKeyDown(KeyboardKey) override {}
-    void onKeyUp(KeyboardKey) override {}
+    void onKeyDown(KeyboardKey key) override;
+    void onKeyUp(KeyboardKey key) override;
     void onButtonDown(GamepadButton) override {}
     void onButtonUp(GamepadButton) override {}
     void onMouseButtonDown() override {}
@@ -30,6 +30,8 @@ class Demo : public Game
     Engine& m_engine;
     FactoryPtr m_factory;
     EntityId m_model = NULL_ENTITY_ID;
+    InputState m_inputState;
+    float m_distance = 5.f;
 
     EntityId constructLight();
     EntityId constructModel();
@@ -88,7 +90,7 @@ EntityId Demo::constructModel()
   sysSpatial.addEntity(id, spatial);
 
   auto render = std::make_unique<DModel>();
-  render->model = m_engine.modelLoader().loadModelAsync("monkey.gltf", 0).wait();
+  render->model = m_engine.modelLoader().loadModelAsync("boardwalk_middle.gltf", 0).wait();
 
   sysRender3d.addEntity(id, std::move(render));
 
@@ -131,11 +133,21 @@ EntityId Demo::constructCaption()
   return id;
 }
 
+void Demo::onKeyDown(KeyboardKey key)
+{
+  m_inputState.keysPressed.insert(key);
+}
+
+void Demo::onKeyUp(KeyboardKey key)
+{
+  m_inputState.keysPressed.erase(key);
+}
+
 void Demo::rotateModel()
 {
   float a = (2 * PIf / 360.f) * (m_engine.currentTick() % 360);
   float b = (2 * PIf / 720.f) * (m_engine.currentTick() % 720);
-  auto m = createTransform(metresToWorldUnits(Vec3f({ 0.f, 0.f, -5.f })), { b, a, 0.f });
+  auto m = createTransform(metresToWorldUnits(Vec3f({ 0.f, 0.f, -m_distance })), { b, a, 0.f });
 
   m_engine.ecs().system<SysSpatial>().setLocalTransform(m_model, m);
 }
@@ -144,6 +156,14 @@ bool Demo::update()
 {
   rotateModel();
   m_engine.update({});
+
+  float delta = metresToWorldUnits(1.f) / TICKS_PER_SECOND;
+  if (m_inputState.keysPressed.contains(KeyboardKey::Up)) {
+    m_distance += delta;
+  }
+  if (m_inputState.keysPressed.contains(KeyboardKey::Down)) {
+    m_distance -= delta;
+  }
 
   return true;
 }
