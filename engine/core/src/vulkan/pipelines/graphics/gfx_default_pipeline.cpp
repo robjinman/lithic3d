@@ -323,6 +323,7 @@ void GfxDefaultPipeline::recordCommandBuffer(VkCommandBuffer commandBuffer, cons
     vertexBuffers.data(), offsets.data());
   vkCmdBindIndexBuffer(commandBuffer, buffers.indexBuffer, 0, VK_INDEX_TYPE_UINT16);
 
+  // TODO: Slow!
   auto descriptorSets = getDescriptorSets(currentFrame, node.mesh, node.material);
 
   if (descriptorSets != bindState.descriptorSets) {

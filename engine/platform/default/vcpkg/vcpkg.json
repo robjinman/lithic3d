@@ -9,7 +9,9 @@
     "openal-soft",
     "openssl",
     "wxwidgets",
-    "boost-program-options"
+    "boost-program-options",
+    "libogg",
+    "libtheora"
   ],
   "overrides": [
     {
@@ -51,6 +53,14 @@
     {
       "name": "boost-program-options",
       "version": "1.84.0"
+    },
+    {
+      "name": "libogg",
+      "version": "1.3.6"
+    },
+    {
+      "name": "libtheora",
+      "version": "1.2.0"
     }
   ]
 }

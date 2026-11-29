@@ -69,6 +69,9 @@ MaterialFeatures::Enum parseMaterialFlagName(const std::string& name)
   else if (name == "is_water") {
     return MaterialFeatures::IsWater;
   }
+  else if (name == "is_video") {
+    return MaterialFeatures::IsVideo;
+  }
 
   EXCEPTION("Unrecognised flag '" << name << "'");
 }
@@ -379,6 +382,22 @@ std::vector<ShaderProgramSpec> parseShadersXml(const XmlNode& shadersXml, Logger
     .renderPass{},
     .meshFeatures{},
     .materialFeatures{}
+  });
+
+  specs.push_back(ShaderProgramSpec{
+    .type = ShaderProgramType::Graphics,
+    .renderPass = RenderPass::Overlay,
+    .meshFeatures{
+      .vertexLayout{
+        BufferUsage::AttrPosition,
+        BufferUsage::AttrNormal,
+        BufferUsage::AttrTexCoord
+      },
+      .flags = bitflag(MeshFeatures::IsQuad)
+    },
+    .materialFeatures{
+      .flags = bitflag(MaterialFeatures::IsVideo)
+    }
   });
 
   return specs;

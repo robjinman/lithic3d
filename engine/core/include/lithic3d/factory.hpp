@@ -19,6 +19,8 @@ class Factory
       render::MaterialHandle material, float restitution, float friction) = 0;
     virtual EntityId createDynamicCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       render::MaterialHandle material, float inverseMass, float restitution, float friction) = 0;
+    virtual EntityId createVideoPane(EntityId parentId, const std::filesystem::path& path,
+      const Rectf& rect) = 0;
 
     virtual ~Factory() = default;
 };

@@ -97,6 +97,12 @@ class Renderer
     virtual void removeTexture(ResourceId id) = 0;
     virtual void removeCubeMap(ResourceId id) = 0;
 
+    // Videos
+    //
+    virtual void addVideoSurface(ResourceId id, Vec2i resolution) = 0;
+    virtual void writeVideoSurface(ResourceId id, const char* data) = 0;
+    virtual void removeVideoSurface(ResourceId id) = 0;
+
     // Meshes
     //
     virtual void addMesh(ResourceId id, MeshPtr mesh) = 0;
@@ -132,6 +138,9 @@ class Renderer
     virtual void drawSprite(ResourceId mesh, const MeshFeatureSet& meshFeatures,
       ResourceId material, const MaterialFeatureSet& materialFeatures,
       const std::array<Vec2f, 4>& uvCoords, const Vec4f& colour, const Mat4x4f& transform) = 0;
+     // TODO: Replace matrix with screen-space coords?
+    virtual void drawVideo(ResourceId mesh, const MeshFeatureSet& meshFeatures,
+      ResourceId surfaceId, const Mat4x4f& transform) = 0;
     // TODO: Replace matrix with screen-space coords?
     virtual void drawQuad(ResourceId mesh, const MeshFeatureSet& meshFeatures, float radius,
       const Vec4f& colour, const Mat4x4f& transform) = 0;
@@ -184,7 +193,6 @@ class Logger;
 class ResourceManager;
 struct GameDataPaths;
 
-// TODO: Move inside render namespace?
 render::RendererPtr createRenderer(WindowDelegate& window, ResourceManager& resourceManager,
   const GameDataPaths& paths, Logger& logger, const render::ScreenMargins& margins,
   bool editorMode);

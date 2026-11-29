@@ -11,13 +11,16 @@
 #include "lithic3d/trace.hpp"
 #include "lithic3d/events.hpp"
 #include "lithic3d/xml.hpp"
-#include <cassert>
+#include "lithic3d/scoped_lock.hpp"
+#include "lithic3d/video.hpp"
 #include <functional>
 #include <map>
 #include <cstring>
 
 namespace lithic3d
 {
+
+namespace fs = std::filesystem;
 
 using render::Renderer;
 using render::Mesh;
@@ -181,6 +184,9 @@ class SysRender2dImpl : public SysRender2d
     void addEntity(EntityId entityId, const DText& data) override;
     void addEntity(EntityId entityId, const DDynamicText& data) override;
     void addEntity(EntityId entityId, const DQuad& data) override;
+    void addEntity(EntityId entityId, DVideoPtr video) override;
+
+    void playVideo(EntityId id) override;
 
     void addScissor(ScissorId id, const Recti& scissor) override;
 
@@ -216,7 +222,11 @@ class SysRender2dImpl : public SysRender2d
     MeshHandle m_mesh;
     std::unordered_map<EntityId, MeshHandle> m_textItemMeshHandles;
     std::unordered_map<EntityId, MaterialHandle> m_materialHandles;
+    std::unordered_map<EntityId, ResourceHandle> m_videoSurfaceHandles;
     std::unordered_map<ScissorId, Recti> m_scissors;
+    std::unordered_map<EntityId, VideoPtr> m_videos;
+
+    void updateVideos();
 };
 
 SysRender2dImpl::SysRender2dImpl(float gameAreaAspect, ComponentStore& componentStore,
@@ -404,6 +414,33 @@ void SysRender2dImpl::addEntity(EntityId entityId, const DSprite& data)
   m_materialHandles.insert({ entityId, data.material });
 }
 
+void SysRender2dImpl::addEntity(EntityId entityId, DVideoPtr data)
+{
+  assertHasComponent<CGlobalTransform>(m_componentStore, entityId);
+  assertHasComponent<CSpatialFlags>(m_componentStore, entityId);
+  assertHasComponent<CRender2d>(m_componentStore, entityId);
+  assertHasComponent<CMaterial2d>(m_componentStore, entityId);
+
+  m_videos.insert(std::make_pair(entityId, std::move(data->video)));
+  m_videoSurfaceHandles.insert({ entityId, data->surface });
+
+  m_componentStore.instantiate<CRender2d>(entityId) = CRender2d{
+    .colour = {},
+    .zIndex = data->zIndex,
+    .visible = true,
+    .scissor = data->scissor
+  };
+
+  m_componentStore.instantiate<CMaterial2d>(entityId) = CMaterial2d{
+    .id = data->surface.id(),
+    .features = MaterialFeatureSet{
+      .flags{
+        bitflag(MaterialFeatures::IsVideo)
+      }
+    }
+  };
+}
+
 void SysRender2dImpl::setZIndex(EntityId entityId, uint32_t zIndex)
 {
   auto& renderComp = m_componentStore.component<CRender2d>(entityId);
@@ -473,11 +510,17 @@ void SysRender2dImpl::removeEntity(EntityId entityId)
 {
   m_textItemMeshHandles.erase(entityId);
   m_materialHandles.erase(entityId);
+  m_videoSurfaceHandles.erase(entityId);
 }
 
 bool SysRender2dImpl::hasEntity(EntityId entityId) const
 {
   return m_componentStore.hasComponentForEntity<CSprite>(entityId);
+}
+
+void SysRender2dImpl::playVideo(EntityId id)
+{
+  // TODO
 }
 
 Camera2d& SysRender2dImpl::camera()
@@ -490,11 +533,21 @@ const Camera2d& SysRender2dImpl::camera() const
   return *m_camera;
 }
 
+void SysRender2dImpl::updateVideos()
+{
+  for (auto& i : m_videos) {
+    if (i.second->tick()) {
+      auto surfaceId = m_componentStore.component<CMaterial2d>(i.first).id;
+      m_renderer.writeVideoSurface(surfaceId, i.second->currentFrame());
+    }
+  }
+}
+
 void SysRender2dImpl::update(Tick, const InputState&)
 {
   auto viewport = m_renderer.getViewportSize();
   float screenAspect = static_cast<float>(viewport[0]) / viewport[1];
-  m_camera->setPosition(Vec3f{ -0.5f * (screenAspect - m_gameAreaAspect), 0.f, 0.f });
+  m_camera->setPosition({ -0.5f * (screenAspect - m_gameAreaAspect), 0.f, 0.f });
 
   m_renderer.beginPass(render::RenderPass::Overlay, m_camera->getPosition(),
     m_camera->getViewMatrix(), m_camera->getProjectionMatrix());
@@ -536,6 +589,17 @@ void SysRender2dImpl::update(Tick, const InputState&)
         }
       }
 
+      if (!materialComps.empty()) {
+        auto& materialComp = materialComps[i];
+
+        if (materialComp.features.flags.test(MaterialFeatures::IsVideo)) {
+          m_renderer.drawVideo(m_mesh.resource.id(), m_mesh.features, materialComp.id,
+            screenSpaceTransform);
+
+          continue;
+        }
+      }
+
       if (!spriteComps.empty()) {
         auto& spriteComp = spriteComps[i];
         auto& materialComp = materialComps[i];
@@ -571,15 +635,18 @@ void SysRender2dImpl::update(Tick, const InputState&)
           m_renderer.drawSprite(m_mesh.resource.id(), m_mesh.features, materialComp.id,
             materialComp.features, uvCoords, renderComp.colour, screenSpaceTransform);
         }
+
+        continue;
       }
-      else {
-        m_renderer.drawQuad(m_mesh.resource.id(), m_mesh.features, quadComps[i].radius,
-          renderComp.colour, screenSpaceTransform);
-      }
+
+      m_renderer.drawQuad(m_mesh.resource.id(), m_mesh.features, quadComps[i].radius,
+        renderComp.colour, screenSpaceTransform);
     }
   }
 
   m_renderer.endPass();
+
+  updateVideos();
 }
 
 SysRender2dImpl::~SysRender2dImpl()

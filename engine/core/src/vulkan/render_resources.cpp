@@ -113,7 +113,7 @@ class RenderResourcesImpl : public RenderResources
     VkDescriptorSet getMaterialDescriptorSet(ResourceId id) const override;
     VkDescriptorSet getObjectDescriptorSet(ResourceId id, size_t currentFrame) const override;
 
-    // Resources
+    // Textures
     //
     void addTexture(ResourceId id, TexturePtr texture, bool genMipmaps) override;
     void addSplatMap(ResourceId id, TexturePtr texture) override;
@@ -121,6 +121,12 @@ class RenderResourcesImpl : public RenderResources
     void addCubeMap(ResourceId id, std::array<TexturePtr, 6> textures) override;
     void removeTexture(ResourceId id) override;
     void removeCubeMap(ResourceId id) override;
+
+    // Videos
+    //
+    void addVideoSurface(ResourceId id, Vec2i resolution) override;
+    void writeVideoSurface(ResourceId id, const char* data) override;
+    void removeVideoSurface(ResourceId id) override;
 
     // Meshes
     //
@@ -407,6 +413,31 @@ void RenderResourcesImpl::removeCubeMap(ResourceId id)
 
     m_cubeMaps.erase(i);
   });
+}
+
+void RenderResourcesImpl::addVideoSurface(ResourceId id, Vec2i resolution)
+{
+  DBG_TRACE(m_logger);
+  assertResourceThread();
+
+  auto textureData = std::make_unique<TextureData>();
+  textureData->image = m_bufferManager.createVideoSurface({ resolution[0], resolution[1] });
+
+  {
+    SCOPED_LOCK(m_mutex);
+    m_textures[id] = std::move(textureData);
+  }
+}
+
+void RenderResourcesImpl::writeVideoSurface(ResourceId id, const char* data)
+{
+  SCOPED_LOCK(m_mutex);
+  m_bufferManager.writeToVideoSurface(*m_textures.at(id)->image, data);
+}
+
+void RenderResourcesImpl::removeVideoSurface(ResourceId id)
+{
+  removeTexture(id);
 }
 
 void RenderResourcesImpl::addMesh(ResourceId id, MeshPtr mesh)

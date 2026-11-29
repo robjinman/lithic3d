@@ -69,6 +69,7 @@ class GpuImageImpl : public GpuImage
     VmaAllocationInfo allocationInfo;
     VmaAllocation allocation = VK_NULL_HANDLE;
     VkImage image;
+    VkExtent2D extent;
     std::vector<VkImageView> imageViews;
 
     GpuImageImpl(VmaAllocator allocator, VkDevice device);
@@ -76,6 +77,7 @@ class GpuImageImpl : public GpuImage
 
     VkImage vkImage() override;
     VkImageView vkImageView(uint32_t layer) override;
+    VkExtent2D dimensions() const override;
 
     ~GpuImageImpl();
 
@@ -98,6 +100,11 @@ VkImage GpuImageImpl::vkImage()
 VkImageView GpuImageImpl::vkImageView(uint32_t layer)
 {
   return imageViews[layer];
+}
+
+VkExtent2D GpuImageImpl::dimensions() const
+{
+  return extent;
 }
 
 GpuImageImpl::~GpuImageImpl()
@@ -125,9 +132,11 @@ class GpuBufferManagerImpl : public GpuBufferManager
     GpuImagePtr createNormalMap(const Texture& texture, bool genMipmaps) override;
     GpuImagePtr createDepthAttachment(VkExtent2D extent) override;
     GpuImagePtr createShadowMap(VkExtent2D extent) override;
+    GpuImagePtr createVideoSurface(VkExtent2D resolution) override;
 
     void update(uint32_t frame) override;
-    void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) override;    
+    void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) override;
+    void writeToVideoSurface(GpuImage& image, const char* data) override;
 
     ~GpuBufferManagerImpl();
 
@@ -149,8 +158,8 @@ class GpuBufferManagerImpl : public GpuBufferManager
       VkBufferUsageFlags bufferUsage);
     GpuBufferPtr createBuffer(size_t size, VmaMemoryUsage memUsage, VkBufferUsageFlags bufferUsage);
 
-    void transitionImageLayout(GpuImageImpl& image, VkImageLayout oldLayout,
-      VkImageLayout newLayout, uint32_t layerCount, uint32_t mipLevels);
+    void transitionImageLayout(GpuImage& image, VkImageLayout oldLayout, VkImageLayout newLayout,
+      uint32_t layerCount, uint32_t mipLevels);
     void copyBufferToImage(GpuBuffer& buffer, GpuImage& image, uint32_t width, uint32_t height,
       VkDeviceSize bufferOffset, uint32_t layer);
     GpuImagePtr createTexture(const Texture& texture, VkFormat format, bool genMipmaps);
@@ -436,7 +445,7 @@ void GpuBufferManagerImpl::writeToBuffer(GpuBuffer& buffer_, const char* data, s
     "Failed to flush memory ranges");
 }
 
-void GpuBufferManagerImpl::transitionImageLayout(GpuImageImpl& image, VkImageLayout oldLayout,
+void GpuBufferManagerImpl::transitionImageLayout(GpuImage& image, VkImageLayout oldLayout,
   VkImageLayout newLayout, uint32_t layerCount, uint32_t mipLevels)
 {
   DBG_TRACE(m_logger);
@@ -452,7 +461,7 @@ void GpuBufferManagerImpl::transitionImageLayout(GpuImageImpl& image, VkImageLay
     .newLayout = newLayout,
     .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
     .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-    .image = image.image,
+    .image = image.vkImage(),
     .subresourceRange = {
       .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
       .baseMipLevel = 0,
@@ -864,6 +873,72 @@ GpuImagePtr GpuBufferManagerImpl::createShadowMap(VkExtent2D extent)
   }
 
   return image;
+}
+
+GpuImagePtr GpuBufferManagerImpl::createVideoSurface(VkExtent2D extent)
+{
+  // TODO: Copied from createTexture
+
+  DBG_TRACE(m_logger);
+
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device);
+
+  VkImageUsageFlags usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+
+  VkImageCreateInfo imageInfo{
+    .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+    .pNext = nullptr,
+    .flags = 0,
+    .imageType = VK_IMAGE_TYPE_2D,
+    .format = VK_FORMAT_R8G8B8A8_SRGB,
+    .extent = VkExtent3D{
+      .width = extent.width,
+      .height = extent.height,
+      .depth = 1
+    },
+    .mipLevels = 1,
+    .arrayLayers = 1,
+    .samples = VK_SAMPLE_COUNT_1_BIT,
+    .tiling = VK_IMAGE_TILING_OPTIMAL,
+    .usage = usage,
+    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+    .queueFamilyIndexCount = 0,
+    .pQueueFamilyIndices = nullptr,
+    .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+  };
+
+  VmaAllocationCreateInfo allocCreateInfo = {};
+  allocCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
+  allocCreateInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+  allocCreateInfo.priority = 1.0f;
+
+  VK_CHECK(vmaCreateImage(m_allocator, &imageInfo, &allocCreateInfo, &image->image,
+    &image->allocation, nullptr), "Failed to create image");
+
+  image->imageViews.push_back(createImageView(m_device, image->image, VK_FORMAT_R8G8B8A8_SRGB,
+    VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_2D, 1, 0, 1));
+
+  return image;
+}
+
+void GpuBufferManagerImpl::writeToVideoSurface(GpuImage& image, const char* data)
+{
+  DBG_TRACE(m_logger);
+
+  transitionImageLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+    1);
+
+  auto extent = image.dimensions();
+
+  VkDeviceSize imageSize = extent.width * extent.height * 4; // TODO
+  auto stagingBuffer = createStagingBuffer(imageSize);
+
+  memcpy(stagingBuffer->mappedAddress(), data, static_cast<size_t>(imageSize));
+
+  copyBufferToImage(*stagingBuffer, image, extent.width, extent.height, 0, 0);
+
+  transitionImageLayout(image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 1);
 }
 
 GpuBufferManagerImpl::~GpuBufferManagerImpl()

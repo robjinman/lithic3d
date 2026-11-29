@@ -198,13 +198,19 @@ class RendererImpl : public Renderer
     void compileShader(const ShaderProgramSpec& spec) override;
     bool hasCompiledShader(const ShaderProgramSpec& spec) const override;
 
-    // Resources
+    // Textures
     //
     void addTexture(ResourceId id, TexturePtr texture, bool genMipmaps) override;
     void addNormalMap(ResourceId id, TexturePtr texture, bool genMipmaps) override;
     void addCubeMap(ResourceId id, std::array<TexturePtr, 6>&& textures) override;
     void removeTexture(ResourceId id) override;
     void removeCubeMap(ResourceId id) override;
+
+    // Videos
+    //
+    void addVideoSurface(ResourceId id, Vec2i resolution) override;
+    void writeVideoSurface(ResourceId id, const char* data) override;
+    void removeVideoSurface(ResourceId id) override;
 
     // Meshes
     //
@@ -234,6 +240,8 @@ class RendererImpl : public Renderer
     void drawSprite(ResourceId mesh, const MeshFeatureSet& meshFeatures, ResourceId material,
       const MaterialFeatureSet& materialFeatures, const std::array<Vec2f, 4>& uvCoords,
       const Vec4f& colour, const Mat4x4f& transform) override;
+    void drawVideo(ResourceId mesh, const MeshFeatureSet& meshFeatures, ResourceId surfaceId,
+      const Mat4x4f& transform) override;
     void drawQuad(ResourceId mesh, const MeshFeatureSet& meshFeatures, float radius,
       const Vec4f& colour, const Mat4x4f& transform) override;
     void drawPointLight(const Vec3f& colour, float ambient, float specular,
@@ -687,6 +695,35 @@ void RendererImpl::drawSprite(ResourceId mesh, const MeshFeatureSet& meshFeature
   node->scissorId = frameState.currentScissor;
 
   auto key = generateRenderGraphKey(frameState.currentOrderKey, mesh, meshFeatures, material,
+    materialFeatures);
+
+  state.lookup.insert({ key, node.get() });
+  renderGraph.insert(key, std::move(node));
+}
+
+// TODO: meshFeatures is redundant?
+void RendererImpl::drawVideo(ResourceId mesh, const MeshFeatureSet& meshFeatures,
+  ResourceId surfaceId, const Mat4x4f& transform)
+{
+  DBG_TRACE(m_logger);
+
+  FrameState& frameState = m_frameStates.getWritable();
+  auto& state = frameState.renderPasses[static_cast<int>(frameState.currentRenderPass.value())];
+  RenderGraph& renderGraph = state.graph;
+
+  MaterialFeatureSet materialFeatures{
+    .flags = bitflag(MaterialFeatures::IsVideo)
+  };
+
+  auto node = std::make_unique<VideoNode>();
+  node->mesh = mesh;
+  node->meshFeatures = meshFeatures;
+  node->material = surfaceId;
+  node->materialFeatures = materialFeatures;
+  node->modelMatrix = transform;
+  node->scissorId = frameState.currentScissor;
+
+  auto key = generateRenderGraphKey(frameState.currentOrderKey, mesh, meshFeatures, surfaceId,
     materialFeatures);
 
   state.lookup.insert({ key, node.get() });
@@ -2322,6 +2359,25 @@ void RendererImpl::addCubeMap(ResourceId id, std::array<TexturePtr, 6>&& texture
   DBG_TRACE(m_logger);
 
   m_resources->addCubeMap(id, std::move(textures));
+}
+
+void RendererImpl::addVideoSurface(ResourceId id, Vec2i resolution)
+{
+  DBG_TRACE(m_logger);
+
+  m_resources->addVideoSurface(id, resolution);
+}
+
+void RendererImpl::removeVideoSurface(ResourceId id)
+{
+  DBG_TRACE(m_logger);
+
+  m_resources->removeVideoSurface(id);
+}
+
+void RendererImpl::writeVideoSurface(ResourceId id, const char* data)
+{
+  m_resources->writeVideoSurface(id, data);
 }
 
 void RendererImpl::addMaterial(ResourceId id, MaterialPtr material)

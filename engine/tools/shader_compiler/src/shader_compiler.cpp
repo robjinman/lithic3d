@@ -170,6 +170,9 @@ std::string ShaderCompilerImpl::selectFragShader(const ShaderProgramSpec& spec) 
       if (spec.materialFeatures.flags.test(MaterialFeatures::HasTexture)) {
         shader = "main_sprite";
       }
+      else if (spec.materialFeatures.flags.test(MaterialFeatures::IsVideo)) {
+        shader = "main_video";
+      }
       else {
         shader = "main_quad";
       }
@@ -321,7 +324,7 @@ ShaderProgram ShaderCompilerImpl::compileShaderProgram(const ShaderProgramSpec& 
 
 ShaderByteCode ShaderCompilerImpl::compileShader(const ShaderSource& source)
 {
-  std::cout << "Compiling " << source.name << " shader with defines: "
+  std::cout << "Compiling " << source.name << " shader '" << source.fileName << "' with defines: "
     << source.defines << std::endl;
 
   shaderc_shader_kind kind = shaderc_shader_kind::shaderc_glsl_vertex_shader;

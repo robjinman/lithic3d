@@ -16,6 +16,7 @@ class RenderResourceLoader
     virtual ResourceHandle loadCubeMapAsync(const std::array<std::filesystem::path, 6>& path) = 0;
     virtual render::MaterialHandle loadMaterialAsync(render::MaterialPtr material) = 0;
     virtual render::MeshHandle loadMeshAsync(render::MeshPtr mesh) = 0;
+    virtual ResourceHandle loadVideoSurfaceAsync(Vec2i resolution) = 0;
 
     virtual bool hasTexture(const std::filesystem::path& path) const = 0;
     virtual bool hasMaterial(const std::string& name) const = 0;

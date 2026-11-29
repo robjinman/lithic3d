@@ -7,7 +7,6 @@
 #include "lithic3d/strings.hpp"
 #include "lithic3d/trace.hpp"
 #include <array>
-#include <numeric>
 #include <cstring>
 
 namespace lithic3d
@@ -37,7 +36,21 @@ VkPipelineDepthStencilStateCreateInfo disabledDepthStencilState()
 
 std::vector<VkPushConstantRange> createPushConstantRanges(const ShaderProgramSpec& spec)
 {
-  if (spec.meshFeatures.flags.test(MeshFeatures::IsQuad)) {
+  if (spec.materialFeatures.flags.test(MaterialFeatures::IsVideo)) {
+    return {
+      VkPushConstantRange{
+        .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+        .offset = VIDEO_PUSH_CONSTANTS_VERT_OFFSET,
+        .size = VIDEO_PUSH_CONSTANTS_VERT_SIZE
+      },
+      VkPushConstantRange{
+        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+        .offset = VIDEO_PUSH_CONSTANTS_FRAG_OFFSET,
+        .size = VIDEO_PUSH_CONSTANTS_FRAG_SIZE
+      }
+    };
+  }
+  else if (spec.meshFeatures.flags.test(MeshFeatures::IsQuad)) {
     if (spec.materialFeatures.flags.test(MaterialFeatures::HasTexture)) {
       return {
         VkPushConstantRange{
@@ -144,11 +157,13 @@ class GfxOverlayPipeline : public GraphicsPipeline
 
     std::vector<VkDescriptorSet> getDescriptorSets(size_t currentFrame, ResourceId meshId,
       ResourceId materialId) const;
+    // TODO: Rename these methods
     void drawQuads(VkCommandBuffer commandBuffer, const QuadNode& node, const Mat4x4f& transform);
     void drawDynamicText(VkCommandBuffer commandBuffer, const DynamicTextNode& node,
       const Mat4x4f& transform);
     void drawSprites(VkCommandBuffer commandBuffer, const SpriteNode& node,
       const Mat4x4f& transform);
+    void drawVideo(VkCommandBuffer commandBuffer, const VideoNode& node, const Mat4x4f& transform);
     void drawDefault(VkCommandBuffer commandBuffer, const DefaultModelNode& node,
       const Mat4x4f& transform);
     void constructGraphicsPipeline(VkExtent2D swapchainExtent);
@@ -346,6 +361,22 @@ void GfxOverlayPipeline::drawSprites(VkCommandBuffer commandBuffer, const Sprite
     SPRITE_PUSH_CONSTANTS_FRAG_OFFSET, SPRITE_PUSH_CONSTANTS_FRAG_SIZE, fragPart);
 }
 
+void GfxOverlayPipeline::drawVideo(VkCommandBuffer commandBuffer, const VideoNode& node,
+  const Mat4x4f& transform)
+{
+  VideoPushConstants constants{
+    .modelMatrix = node.modelMatrix * transform
+  };
+
+  vkCmdPushConstants(commandBuffer, m_layout, VK_SHADER_STAGE_VERTEX_BIT,
+    VIDEO_PUSH_CONSTANTS_VERT_OFFSET, VIDEO_PUSH_CONSTANTS_VERT_SIZE, &constants);
+
+  void* fragPart = reinterpret_cast<char*>(&constants) + VIDEO_PUSH_CONSTANTS_FRAG_OFFSET;
+
+  vkCmdPushConstants(commandBuffer, m_layout, VK_SHADER_STAGE_FRAGMENT_BIT,
+    VIDEO_PUSH_CONSTANTS_FRAG_OFFSET, VIDEO_PUSH_CONSTANTS_FRAG_SIZE, fragPart);
+}
+
 void GfxOverlayPipeline::drawQuads(VkCommandBuffer commandBuffer, const QuadNode& node,
   const Mat4x4f& transform)
 {
@@ -469,6 +500,10 @@ void GfxOverlayPipeline::recordCommandBuffer(VkCommandBuffer commandBuffer, cons
     }
     case RenderNodeType::DynamicText: {
       drawDynamicText(commandBuffer, dynamic_cast<const DynamicTextNode&>(node), buffers.transform);
+      break;
+    }
+    case RenderNodeType::Video: {
+      drawVideo(commandBuffer, dynamic_cast<const VideoNode&>(node), buffers.transform);
       break;
     }
     default: {

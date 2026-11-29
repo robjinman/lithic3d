@@ -1,5 +1,6 @@
 #include "lithic3d/factory.hpp"
 #include "lithic3d/sys_render_3d.hpp"
+#include "lithic3d/sys_render_2d.hpp"
 #include "lithic3d/sys_spatial.hpp"
 #include "lithic3d/sys_collision.hpp"
 #include "lithic3d/render_resource_loader.hpp"
@@ -7,6 +8,8 @@
 
 namespace lithic3d
 {
+
+namespace fs = std::filesystem;
 
 using render::Material;
 using render::MaterialFeatureSet;
@@ -30,12 +33,12 @@ class FactoryImpl : public Factory
 
     EntityId createShape(EntityId parentId, MeshPtr mesh, const Vec4f& colour) override;
     EntityId createShape(EntityId parentId, MeshPtr mesh, MaterialHandle material) override;
-    MaterialHandle createMaterialAsync(const std::filesystem::path& texturePath,
-      bool genMipmaps) override;
+    MaterialHandle createMaterialAsync(const fs::path& texturePath, bool genMipmaps) override;
     EntityId createStaticCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       MaterialHandle material, float restitution, float friction) override;
     EntityId createDynamicCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       MaterialHandle material, float inverseMass, float restitution, float friction) override;
+    EntityId createVideoPane(EntityId parentId, const fs::path& path, const Rectf& rect) override;
 
   private:
     Ecs& m_ecs;
@@ -143,7 +146,7 @@ EntityId FactoryImpl::createShape(EntityId parentId, MeshPtr mesh, const Vec4f& 
   return createShape(parentId, std::move(mesh), materialHandle);
 }
 
-MaterialHandle FactoryImpl::createMaterialAsync(const std::filesystem::path& texturePath,
+MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texturePath,
   bool genMipmaps)
 {
   auto material = std::make_unique<Material>();
@@ -235,6 +238,32 @@ EntityId FactoryImpl::createDynamicCuboid(EntityId parentId, const Vec3f& sizeIn
     }
   };
   sysCollision.addEntity(id, collision);
+
+  return id;
+}
+
+EntityId FactoryImpl::createVideoPane(EntityId parentId, const fs::path& path, const Rectf& rect)
+{
+  auto id = m_ecs.idGen().getNewEntityId();
+  m_ecs.componentStore().allocate<DSpatial, DModel>(id);
+
+  auto& sysSpatial = m_ecs.system<SysSpatial>();
+  auto& sysRender2d = m_ecs.system<SysRender2d>();
+
+  DSpatial spatial{};
+  spatial.parent = parentId;
+  spatial.transform = screenSpaceTransform({ rect.x, rect.y }, { rect.w, rect.h });
+
+  sysSpatial.addEntity(id, spatial);
+
+  std::vector<char> data; // TODO: Load from file
+
+  DVideoPtr render;
+  render->video = loadVideo(data);
+  render->surface =
+    m_renderResourceLoader.loadVideoSurfaceAsync(render->video->resolution()).wait();
+
+  sysRender2d.addEntity(id, std::move(render));
 
   return id;
 }

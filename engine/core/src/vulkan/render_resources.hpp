@@ -133,6 +133,15 @@ class RenderResources
     // Threads: resource
     virtual void removeCubeMap(ResourceId id) = 0;
 
+    // Videos
+    //
+    // Threads: resource
+    virtual void addVideoSurface(ResourceId id, Vec2i resolution) = 0;
+    // Threads: main
+    virtual void writeVideoSurface(ResourceId id, const char* data) = 0;
+    // Threads: resource
+    virtual void removeVideoSurface(ResourceId id) = 0;
+
     // Descriptor sets
     //
     // Threads: render if running, main otherwise

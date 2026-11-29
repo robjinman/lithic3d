@@ -32,12 +32,13 @@ class RenderResourceLoaderImpl : public RenderResourceLoader
     ResourceHandle loadCubeMapAsync(const std::array<fs::path, 6>& paths) override;
     MaterialHandle loadMaterialAsync(render::MaterialPtr material) override;
     MeshHandle loadMeshAsync(render::MeshPtr mesh) override;
+    ResourceHandle loadVideoSurfaceAsync(Vec2i resolution) override;
 
     bool hasMaterial(const std::string& name) const override;
-    bool hasTexture(const std::filesystem::path& path) const override;
+    bool hasTexture(const fs::path& path) const override;
 
     ResourceHandle getMaterialHandle(const std::string& name) const override;
-    ResourceHandle getTextureHandle(const std::filesystem::path& path) const override;
+    ResourceHandle getTextureHandle(const fs::path& path) const override;
 
     ~RenderResourceLoaderImpl() override;
 
@@ -47,7 +48,8 @@ class RenderResourceLoaderImpl : public RenderResourceLoader
     const GameDataPaths& m_paths;
     render::Renderer& m_renderer;
     std::unordered_map<std::string, ResourceId> m_materials;
-    std::unordered_map<std::filesystem::path, ResourceId> m_textures;
+    std::unordered_map<fs::path, ResourceId> m_textures;
+    std::unordered_map<fs::path, ResourceId> m_videos;
     mutable std::mutex m_mutex;
 
     ResourceHandle loadTextureAsync(const fs::path& path, bool genMipmaps, DirectoryPtr directory,
@@ -68,7 +70,7 @@ bool RenderResourceLoaderImpl::hasMaterial(const std::string& name) const
   return m_materials.contains(name);
 }
 
-bool RenderResourceLoaderImpl::hasTexture(const std::filesystem::path& path) const
+bool RenderResourceLoaderImpl::hasTexture(const fs::path& path) const
 {
   SCOPED_LOCK(m_mutex);
   return m_textures.contains(path);
@@ -83,7 +85,7 @@ ResourceHandle RenderResourceLoaderImpl::getMaterialHandle(const std::string& na
   return m_resourceManager.getHandle(i->second);
 }
 
-ResourceHandle RenderResourceLoaderImpl::getTextureHandle(const std::filesystem::path& path) const
+ResourceHandle RenderResourceLoaderImpl::getTextureHandle(const fs::path& path) const
 {
   SCOPED_LOCK(m_mutex);
 
@@ -204,6 +206,24 @@ MaterialHandle RenderResourceLoaderImpl::loadMaterialAsync(MaterialPtr material)
     .resource = m_resourceManager.loadResource(std::move(loader)),
     .features = features
   };
+}
+
+ResourceHandle RenderResourceLoaderImpl::loadVideoSurfaceAsync(Vec2i resolution)
+{
+  DBG_TRACE(m_logger);
+
+  return m_resourceManager.loadResource([this, resolution](ResourceId id) {
+    DBG_TRACE(m_logger);
+
+    m_renderer.addVideoSurface(id, resolution);
+
+    return ManagedResource{
+      .unloader = [this](ResourceId id) {
+        DBG_TRACE(m_logger);
+        m_renderer.removeVideoSurface(id);
+      }
+    };
+  });
 }
 
 MeshHandle RenderResourceLoaderImpl::loadMeshAsync(MeshPtr mesh)

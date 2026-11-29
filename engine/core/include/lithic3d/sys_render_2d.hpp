@@ -87,6 +87,8 @@ struct DSprite
   Vec4f colour{ 1.f, 1.f, 1.f, 1.f };
 };
 
+using DSpritePtr = std::unique_ptr<DSprite>;
+
 struct DQuad
 {
   using RequiredComponents = type_list<CGlobalTransform, CSpatialFlags, CRender2d, CQuad>;
@@ -96,6 +98,22 @@ struct DQuad
   Vec4f colour{ 1.f, 1.f, 1.f, 1.f };
   float radius = 0.f;
 };
+
+using DQuadPtr = std::unique_ptr<DQuad>;
+
+struct DVideo
+{
+  using RequiredComponents = type_list<
+    CGlobalTransform, CSpatialFlags, CRender2d, CMaterial2d
+  >;
+
+  VideoPtr video = nullptr;
+  ResourceHandle surface;
+  ScissorId scissor = 0;
+  uint32_t zIndex = 0;
+};
+
+using DVideoPtr = std::unique_ptr<DVideo>;
 
 struct DText
 {
@@ -111,6 +129,8 @@ struct DText
   Vec4f colour{ 1.f, 1.f, 1.f, 1.f };
 };
 
+using DTextPtr = std::unique_ptr<DText>;
+
 struct DDynamicText
 {
   using RequiredComponents = type_list<
@@ -125,6 +145,8 @@ struct DDynamicText
   uint32_t zIndex = 0;
   Vec4f colour{ 1.f, 1.f, 1.f, 1.f };
 };
+
+using DDynamicTextPtr = std::unique_ptr<DDynamicText>;
 
 class Camera2d;
 namespace render { class Renderer; }
@@ -143,10 +165,14 @@ class SysRender2d : public System
 
     virtual void addScissor(ScissorId id, const Recti& scissor) = 0;
 
+    // TODO: Pass unique pointers?
     virtual void addEntity(EntityId entityId, const DSprite& data) = 0;
     virtual void addEntity(EntityId entityId, const DText& data) = 0;
     virtual void addEntity(EntityId entityId, const DDynamicText& data) = 0;
     virtual void addEntity(EntityId entityId, const DQuad& data) = 0;
+    virtual void addEntity(EntityId entityId, DVideoPtr data) = 0;
+
+    virtual void playVideo(EntityId id) = 0;
 
     virtual void setZIndex(EntityId entityId, uint32_t zIndex) = 0;
     virtual void setTextureRect(EntityId entityId, const Rectf& textureRect) = 0;

@@ -6,6 +6,7 @@
 #include "math.hpp"
 #include "hash.hpp"
 #include "resource_manager.hpp"
+#include "video.hpp"
 #include <memory>
 #include <vector>
 #include <string>
@@ -233,7 +234,8 @@ enum Enum : uint32_t
   HasNormalMap,
   HasCubeMap,
   IsDoubleSided,
-  IsWater
+  IsWater,
+  IsVideo
 };
 using Flags = std::bitset<32>;
 }

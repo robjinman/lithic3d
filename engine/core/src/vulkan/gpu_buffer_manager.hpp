@@ -36,6 +36,7 @@ class GpuImage
   public:
     virtual VkImage vkImage() = 0;
     virtual VkImageView vkImageView(uint32_t index) = 0;
+    virtual VkExtent2D dimensions() const = 0;
 
     virtual ~GpuImage() = default;
 };
@@ -56,9 +57,11 @@ class GpuBufferManager
     virtual GpuImagePtr createNormalMap(const Texture& texture, bool genMipmaps) = 0;
     virtual GpuImagePtr createDepthAttachment(VkExtent2D extent) = 0;
     virtual GpuImagePtr createShadowMap(VkExtent2D extent) = 0;
+    virtual GpuImagePtr createVideoSurface(VkExtent2D extent) = 0;
 
     virtual void update(uint32_t frame) = 0;  // Call every frame
     virtual void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) = 0;
+    virtual void writeToVideoSurface(GpuImage& image, const char* data) = 0;
 
     virtual ~GpuBufferManager() = default;
 

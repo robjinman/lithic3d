@@ -56,6 +56,20 @@ constexpr size_t SPRITE_PUSH_CONSTANTS_VERT_SIZE = 96;
 constexpr size_t SPRITE_PUSH_CONSTANTS_FRAG_OFFSET = 96;
 constexpr size_t SPRITE_PUSH_CONSTANTS_FRAG_SIZE = 16;
 
+struct VideoPushConstants
+{
+  // Vert shader
+  Mat4x4f modelMatrix;        // 64 bytes
+
+  // Frag shader
+  Vec4f dummy;                // 16 bytes
+};
+
+constexpr size_t VIDEO_PUSH_CONSTANTS_VERT_OFFSET = 0;
+constexpr size_t VIDEO_PUSH_CONSTANTS_VERT_SIZE = 64;
+constexpr size_t VIDEO_PUSH_CONSTANTS_FRAG_OFFSET = 64;
+constexpr size_t VIDEO_PUSH_CONSTANTS_FRAG_SIZE = 16;
+
 struct DynamicTextPushConstants
 {
   // Vert shader

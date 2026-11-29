@@ -18,6 +18,7 @@ enum class RenderNodeType
   Sprite,
   Quad,
   DynamicText,
+  Video,
   Particles
 };
 
@@ -190,6 +191,15 @@ struct DynamicTextNode : public RenderNode
   Mat4x4f modelMatrix;
   std::string text;
   Vec4f colour{ 1.f, 1.f, 1.f, 1.f };
+};
+
+struct VideoNode : public RenderNode
+{
+  VideoNode()
+    : RenderNode(RenderNodeType::Video)
+  {}
+
+  Mat4x4f modelMatrix;
 };
 
 struct ParticlesNode : public RenderNode
