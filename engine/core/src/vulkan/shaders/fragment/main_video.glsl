@@ -16,6 +16,5 @@ layout(location = 0) out vec4 outColour;
 
 void main()
 {
-  vec4 texel = texture(texSampler[0], inTexCoord);
-  outColour = constants.colour * texel;
+  outColour = texture(texSampler[0], inTexCoord);
 }

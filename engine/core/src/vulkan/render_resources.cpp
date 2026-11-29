@@ -432,7 +432,9 @@ void RenderResourcesImpl::addVideoSurface(ResourceId id, Vec2i resolution)
 void RenderResourcesImpl::writeVideoSurface(ResourceId id, const char* data)
 {
   SCOPED_LOCK(m_mutex);
-  m_bufferManager.writeToVideoSurface(*m_textures.at(id)->image, data);
+
+  auto textureId = m_materials.at(id)->material->textures[0].id();
+  m_bufferManager.writeVideoSurface(*m_textures.at(textureId)->image, data);
 }
 
 void RenderResourcesImpl::removeVideoSurface(ResourceId id)

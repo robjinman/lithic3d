@@ -27,6 +27,13 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
 
   m_resolution = { 300, 200 };
   m_currentFrame.resize(m_resolution[0] * m_resolution[1] * 4);
+
+  for (size_t i = 0; i < m_resolution[0] * m_resolution[1]; ++i) {
+    m_currentFrame[4 * i + 0] = 255;
+    m_currentFrame[4 * i + 1] = 0;
+    m_currentFrame[4 * i + 2] = 0;
+    m_currentFrame[4 * i + 3] = 255;
+  }
 }
 
 Vec2i TheoraVideo::resolution() const

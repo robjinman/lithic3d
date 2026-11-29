@@ -212,7 +212,7 @@ ResourceHandle RenderResourceLoaderImpl::loadVideoSurfaceAsync(Vec2i resolution)
 {
   DBG_TRACE(m_logger);
 
-  return m_resourceManager.loadResource([this, resolution](ResourceId id) {
+  auto texture = m_resourceManager.loadResource([this, resolution](ResourceId id) {
     DBG_TRACE(m_logger);
 
     m_renderer.addVideoSurface(id, resolution);
@@ -221,6 +221,22 @@ ResourceHandle RenderResourceLoaderImpl::loadVideoSurfaceAsync(Vec2i resolution)
       .unloader = [this](ResourceId id) {
         DBG_TRACE(m_logger);
         m_renderer.removeVideoSurface(id);
+      }
+    };
+  });
+
+  return m_resourceManager.loadResource([this, texture](ResourceId id) {
+    DBG_TRACE(m_logger);
+
+    auto material = std::make_unique<render::Material>();
+    material->textures = { texture };
+
+    m_renderer.addMaterial(id, std::move(material));
+
+    return ManagedResource{
+      .unloader = [this](ResourceId id) {
+        DBG_TRACE(m_logger);
+        m_renderer.removeMaterial(id);
       }
     };
   });

@@ -245,7 +245,7 @@ EntityId FactoryImpl::createDynamicCuboid(EntityId parentId, const Vec3f& sizeIn
 EntityId FactoryImpl::createVideoPane(EntityId parentId, const fs::path& path, const Rectf& rect)
 {
   auto id = m_ecs.idGen().getNewEntityId();
-  m_ecs.componentStore().allocate<DSpatial, DModel>(id);
+  m_ecs.componentStore().allocate<DSpatial, DVideo>(id);
 
   auto& sysSpatial = m_ecs.system<SysSpatial>();
   auto& sysRender2d = m_ecs.system<SysRender2d>();
@@ -258,7 +258,7 @@ EntityId FactoryImpl::createVideoPane(EntityId parentId, const fs::path& path, c
 
   std::vector<char> data; // TODO: Load from file
 
-  DVideoPtr render;
+  DVideoPtr render = std::make_unique<DVideo>();
   render->video = loadVideo(data);
   render->surface =
     m_renderResourceLoader.loadVideoSurfaceAsync(render->video->resolution()).wait();

@@ -61,7 +61,7 @@ class GpuBufferManager
 
     virtual void update(uint32_t frame) = 0;  // Call every frame
     virtual void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) = 0;
-    virtual void writeToVideoSurface(GpuImage& image, const char* data) = 0;
+    virtual void writeVideoSurface(GpuImage& image, const char* data) = 0;
 
     virtual ~GpuBufferManager() = default;
 

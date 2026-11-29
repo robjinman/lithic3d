@@ -69,10 +69,9 @@ class GpuImageImpl : public GpuImage
     VmaAllocationInfo allocationInfo;
     VmaAllocation allocation = VK_NULL_HANDLE;
     VkImage image;
-    VkExtent2D extent;
     std::vector<VkImageView> imageViews;
 
-    GpuImageImpl(VmaAllocator allocator, VkDevice device);
+    GpuImageImpl(VmaAllocator allocator, VkDevice device, VkExtent2D extent);
     GpuImageImpl(const GpuImageImpl& cpy) = delete;
 
     VkImage vkImage() override;
@@ -84,11 +83,13 @@ class GpuImageImpl : public GpuImage
   private:
     VmaAllocator m_allocator;
     VkDevice m_device;
+    VkExtent2D m_extent;
 };
 
-GpuImageImpl::GpuImageImpl(VmaAllocator allocator, VkDevice device)
+GpuImageImpl::GpuImageImpl(VmaAllocator allocator, VkDevice device, VkExtent2D extent)
   : m_allocator(allocator)
   , m_device(device)
+  , m_extent(extent)
 {
 }
 
@@ -104,7 +105,7 @@ VkImageView GpuImageImpl::vkImageView(uint32_t layer)
 
 VkExtent2D GpuImageImpl::dimensions() const
 {
-  return extent;
+  return m_extent;
 }
 
 GpuImageImpl::~GpuImageImpl()
@@ -136,7 +137,7 @@ class GpuBufferManagerImpl : public GpuBufferManager
 
     void update(uint32_t frame) override;
     void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) override;
-    void writeToVideoSurface(GpuImage& image, const char* data) override;
+    void writeVideoSurface(GpuImage& image, const char* data) override;
 
     ~GpuBufferManagerImpl();
 
@@ -529,8 +530,6 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
 {
   DBG_TRACE(m_logger);
 
-  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device);
-
   VkDeviceSize imageSize = textures[0]->data.size();
   VkDeviceSize cubeMapSize = imageSize * 6;
 
@@ -538,6 +537,8 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
 
   uint32_t width = textures[0]->width;
   uint32_t height = textures[0]->height;
+
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, VkExtent2D{ width, height });
 
   for (size_t i = 0; i < 6; ++i) {
     ASSERT(textures[i]->data.size() % 4 == 0, "Texture data size should be multiple of 4");
@@ -702,8 +703,6 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat
 {
   DBG_TRACE(m_logger);
 
-  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device);
-
   ASSERT(texture.data.size() % 4 == 0, "Texture data size should be multiple of 4");
 
   VkDeviceSize imageSize = texture.data.size();
@@ -713,6 +712,8 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat
 
   uint32_t w = texture.width;
   uint32_t h = texture.height;
+
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, VkExtent2D{ w, h });
 
   auto mipLevels = static_cast<uint32_t>(genMipmaps ?
     std::floor(std::log2(std::max(w, h))) + 1 : 1);
@@ -785,7 +786,7 @@ GpuImagePtr GpuBufferManagerImpl::createDepthAttachment(VkExtent2D extent)
 {
   DBG_TRACE(m_logger);
 
-  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device);
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, extent);
   auto depthFormat = findDepthFormat(m_physicalDevice);
 
   VkImageCreateInfo imageInfo{
@@ -830,7 +831,7 @@ GpuImagePtr GpuBufferManagerImpl::createShadowMap(VkExtent2D extent)
 {
   DBG_TRACE(m_logger);
 
-  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device);
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, extent);
 
   auto depthFormat = findDepthFormat(m_physicalDevice);
 
@@ -881,7 +882,7 @@ GpuImagePtr GpuBufferManagerImpl::createVideoSurface(VkExtent2D extent)
 
   DBG_TRACE(m_logger);
 
-  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device);
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, extent);
 
   VkImageUsageFlags usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
@@ -921,7 +922,7 @@ GpuImagePtr GpuBufferManagerImpl::createVideoSurface(VkExtent2D extent)
   return image;
 }
 
-void GpuBufferManagerImpl::writeToVideoSurface(GpuImage& image, const char* data)
+void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, const char* data)
 {
   DBG_TRACE(m_logger);
 
