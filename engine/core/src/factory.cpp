@@ -38,7 +38,8 @@ class FactoryImpl : public Factory
       MaterialHandle material, float restitution, float friction) override;
     EntityId createDynamicCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       MaterialHandle material, float inverseMass, float restitution, float friction) override;
-    EntityId createVideoPane(EntityId parentId, const fs::path& path, const Rectf& rect) override;
+    EntityId createVideoPane(EntityId parentId, const std::vector<char>& videoData,
+      const Rectf& rect) override;
 
   private:
     Ecs& m_ecs;
@@ -242,7 +243,8 @@ EntityId FactoryImpl::createDynamicCuboid(EntityId parentId, const Vec3f& sizeIn
   return id;
 }
 
-EntityId FactoryImpl::createVideoPane(EntityId parentId, const fs::path& path, const Rectf& rect)
+EntityId FactoryImpl::createVideoPane(EntityId parentId, const std::vector<char>& videoData,
+  const Rectf& rect)
 {
   auto id = m_ecs.idGen().getNewEntityId();
   m_ecs.componentStore().allocate<DSpatial, DVideo>(id);
@@ -256,10 +258,8 @@ EntityId FactoryImpl::createVideoPane(EntityId parentId, const fs::path& path, c
 
   sysSpatial.addEntity(id, spatial);
 
-  std::vector<char> data; // TODO: Load from file
-
   DVideoPtr render = std::make_unique<DVideo>();
-  render->video = loadVideo(data);
+  render->video = loadVideo(videoData);
   render->surface =
     m_renderResourceLoader.loadVideoSurfaceAsync(render->video->resolution()).wait();
 

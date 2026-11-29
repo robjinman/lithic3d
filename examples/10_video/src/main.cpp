@@ -78,13 +78,15 @@ EntityId Demo::constructVideo()
 {
   auto& sysSpatial = m_engine.ecs().system<SysSpatial>();
 
+  auto videoData = m_engine.fileSystem().appDataDirectory()->readFile("videos/video.ogx");
   Rectf rect{
     .x = 0.f,
     .y = 0.f,
     .w = 1.f,
     .h = 0.7f
   };
-  return m_factory->createVideoPane(sysSpatial.root(), "video.ogx", rect);
+
+  return m_factory->createVideoPane(sysSpatial.root(), videoData, rect);
 }
 
 EntityId Demo::constructCaption()
