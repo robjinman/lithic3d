@@ -30,9 +30,8 @@ struct TheoraStream
   th_comment comment;
   th_setup_info* setup = nullptr;
   th_dec_ctx* ctx = nullptr;
-  int streamNumber = 0;
+  int streamNumber = -1;
   ogg_packet packet;
-  bool headersRead = false;
 };
 
 using TheoraStreamPtr = std::unique_ptr<TheoraStream>;
@@ -47,18 +46,18 @@ class TheoraVideo : public Video
     Vec2u resolution() const override;
 
   private:
-    Vec2u m_resolution;
     std::vector<char> m_data;
     uint8_t* m_currentFrame = nullptr;
     size_t m_cursor = 0;
     ogg_sync_state m_oggState;
-    std::unordered_map<int, OggStreamPtr> m_oggStreams;
+    std::unordered_map<int, OggStreamPtr> m_oggStreams; // TODO: Only keep the theora stream
     TheoraStreamPtr m_theoraStream;
 
     bool finished() const;
     int getNextPage(ogg_page& page);
     int getNextPacket(ogg_packet& packet);
-    void decodePacket(int streamNumber);
+    void decodeTheoraHeader();
+    void decodeTheoraPacket(ogg_packet& packet);
 };
 
 TheoraVideo::TheoraVideo(const std::vector<char>& data)
@@ -75,13 +74,8 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
   th_info_init(&m_theoraStream->info);
   th_comment_init(&m_theoraStream->comment);
 
-  int streamNumber = 0;
-  while (!m_theoraStream->headersRead) {
-    streamNumber = getNextPacket(m_theoraStream->packet);
-    decodePacket(streamNumber);
-  }
-
-  m_theoraStream->streamNumber = streamNumber;
+  decodeTheoraHeader();
+  decodeTheoraPacket(m_theoraStream->packet);
 }
 
 bool TheoraVideo::finished() const
@@ -91,6 +85,8 @@ bool TheoraVideo::finished() const
 
 int TheoraVideo::getNextPage(ogg_page& page)
 {
+  assert(!finished());
+
   while (ogg_sync_pageout(&m_oggState, &page) != 1) {
     size_t chunkSize = 4096;
     char* buffer = ogg_sync_buffer(&m_oggState, chunkSize);
@@ -138,44 +134,39 @@ int TheoraVideo::getNextPacket(ogg_packet& packet)
   return serial;
 }
 
-void TheoraVideo::decodePacket(int streamNumber)
+void TheoraVideo::decodeTheoraHeader()
 {
-  // TODO: Move this
-  if (!m_theoraStream->headersRead) {
+  while (!finished()) {
+    int streamNumber = getNextPacket(m_theoraStream->packet);
+
     int result = th_decode_headerin(&m_theoraStream->info, &m_theoraStream->comment,
       &m_theoraStream->setup, &m_theoraStream->packet);
 
     // First data packet
     if (result == 0) {
-      m_resolution = {
-        m_theoraStream->info.frame_width,
-        m_theoraStream->info.frame_height
-      };
-
       m_theoraStream->ctx = th_decode_alloc(&m_theoraStream->info, m_theoraStream->setup);
       assert(&m_theoraStream->ctx != nullptr);
 
-      m_theoraStream->headersRead = true;
-    }
-    else {
-      return;
+      m_theoraStream->streamNumber = streamNumber;
+      break;
     }
   }
 
-  if (streamNumber != m_theoraStream->streamNumber) {
-    return;
-  }
+  assert(m_theoraStream->streamNumber != -1);
+}
 
+void TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
+{
   ogg_int64_t granulePos = -1;
-  int result = th_decode_packetin(m_theoraStream->ctx, &m_theoraStream->packet, &granulePos);
+  int result = th_decode_packetin(m_theoraStream->ctx, &packet, &granulePos);
 
   if (result == 0) {
     th_ycbcr_buffer buffer;
     result = th_decode_ycbcr_out(m_theoraStream->ctx, buffer);
     assert(result == 0);
 
-    assert(buffer->width == static_cast<int>(m_resolution[0]));
-    assert(buffer->height == static_cast<int>(m_resolution[1]));
+    assert(buffer->width == static_cast<int>(m_theoraStream->info.frame_width));
+    assert(buffer->height == static_cast<int>(m_theoraStream->info.frame_height));
 
     m_currentFrame = buffer->data;
   }
@@ -183,7 +174,10 @@ void TheoraVideo::decodePacket(int streamNumber)
 
 Vec2u TheoraVideo::resolution() const
 {
-  return m_resolution;
+  return {
+    m_theoraStream->info.frame_width,
+    m_theoraStream->info.frame_height
+  };
 }
 
 bool TheoraVideo::tick()
@@ -192,12 +186,13 @@ bool TheoraVideo::tick()
     return false;
   }
 
-  ogg_packet packet;
-  int streamNumber = getNextPacket(packet);
+  if (getNextPacket(m_theoraStream->packet) == m_theoraStream->streamNumber) {
+    decodeTheoraPacket(m_theoraStream->packet);
 
-  decodePacket(streamNumber);
+    return true;
+  }
 
-  return true;
+  return false;
 }
 
 const char* TheoraVideo::currentFrame() const
