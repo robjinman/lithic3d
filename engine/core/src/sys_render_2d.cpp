@@ -538,7 +538,10 @@ void SysRender2dImpl::updateVideos()
   for (auto& i : m_videos) {
     if (i.second->tick()) {
       auto surfaceId = m_componentStore.component<CMaterial2d>(i.first).id;
-      m_renderer.writeVideoSurface(surfaceId, i.second->currentFrame());
+      auto frameData = i.second->currentFrame();
+      if (frameData != nullptr) {
+        m_renderer.writeVideoSurface(surfaceId, frameData);
+      }
     }
   }
 }

@@ -9,7 +9,7 @@ namespace lithic3d
 class Video
 {
   public:
-    virtual Vec2i resolution() const = 0;
+    virtual Vec2u resolution() const = 0;
     virtual bool tick() = 0;
     virtual const char* currentFrame() const = 0;
 

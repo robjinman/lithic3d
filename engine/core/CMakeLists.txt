@@ -81,6 +81,7 @@ find_package(Stb REQUIRED)
 find_package(OpenAL CONFIG REQUIRED)
 find_package(fmt REQUIRED)  # For OpenAL
 find_package(Ogg REQUIRED)
+find_package(unofficial-theora REQUIRED)
 
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/src/version_in.hpp"
@@ -222,6 +223,7 @@ target_include_directories(${ENGINE_LIB_TARGET}
 target_link_libraries(${ENGINE_LIB_TARGET} PUBLIC
   tinyxml2::tinyxml2
   Ogg::ogg
+  unofficial::theora::theora
 )
 
 target_compile_options(${ENGINE_LIB_TARGET} PUBLIC "$<$<CONFIG:DEBUG>:${DEBUG_COMPILE_FLAGS}>")
