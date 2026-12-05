@@ -1,9 +1,11 @@
 #include "lithic3d/video.hpp"
 #include "lithic3d/renderables.hpp"
+#include "lithic3d/thread.hpp"
 #include <ogg/ogg.h>
 #include <theora/codec.h>
 #include <theora/theoradec.h>
 #include <unordered_map>
+#include <iostream> // TODO
 
 #define OGG_CHECK(expected, fnCall, msg) \
   { \
@@ -36,6 +38,7 @@ struct TheoraStream
   th_dec_ctx* ctx = nullptr;
   int streamNumber = -1;
   ogg_packet packet;
+  th_ycbcr_buffer buffer;
 };
 
 using TheoraStreamPtr = std::unique_ptr<TheoraStream>;
@@ -52,16 +55,25 @@ class TheoraVideo : public Video
   private:
     std::vector<char> m_data;
     VideoFrame m_currentFrame{};
+    std::vector<char> m_frameBuffer;
     size_t m_cursor = 0;
     ogg_sync_state m_oggState;
     std::unordered_map<int, OggStreamPtr> m_oggStreams; // TODO: Only keep the theora stream
     TheoraStreamPtr m_theoraStream;
+    Thread m_thread;
+    std::atomic<bool> m_frameReady = false;
 
+    // Worker thread
+    //
     bool finished() const;
     int getNextPage(ogg_page& page);
     int getNextPacket(ogg_packet& packet);
     void decodeTheoraHeader();
     bool decodeTheoraPacket(ogg_packet& packet);
+
+    // Main thread
+    //
+    void retrieveFrame();
 };
 
 TheoraVideo::TheoraVideo(const std::vector<char>& data)
@@ -76,9 +88,13 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
   th_comment_init(&m_theoraStream->comment);
 
   decodeTheoraHeader();
-  decodeTheoraPacket(m_theoraStream->packet);
 
   ASSERT(m_theoraStream->info.pixel_fmt == TH_PF_420, "Pixel format not supported");
+
+  m_thread.run<void>([this]() {
+    decodeTheoraPacket(m_theoraStream->packet);
+    m_frameReady = true;
+  });
 }
 
 bool TheoraVideo::finished() const
@@ -165,24 +181,8 @@ bool TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
   int result = th_decode_packetin(m_theoraStream->ctx, &packet, &granulePos);
 
   if (result == 0) {
-    th_ycbcr_buffer buffer;
-    result = th_decode_ycbcr_out(m_theoraStream->ctx, buffer);
+    result = th_decode_ycbcr_out(m_theoraStream->ctx, m_theoraStream->buffer);
     assert(result == 0);
-
-    m_currentFrame = {
-      .y = {
-        .stride = buffer[0].stride,
-        .data = reinterpret_cast<char*>(buffer[0].data)
-      },
-      .cb = {
-        .stride = buffer[1].stride,
-        .data = reinterpret_cast<char*>(buffer[1].data)
-      },
-      .cr = {
-        .stride = buffer[2].stride,
-        .data = reinterpret_cast<char*>(buffer[2].data)
-      }
-    };
 
     return true;
   }
@@ -198,18 +198,58 @@ Vec2u TheoraVideo::resolution() const
   };
 }
 
+void TheoraVideo::retrieveFrame()
+{
+  auto& planes = m_theoraStream->buffer;
+
+  uint32_t ySize = planes[0].stride * planes[0].height;
+  uint32_t cbSize = planes[1].stride * planes[1].height;
+  uint32_t crSize = planes[2].stride * planes[2].height;
+
+  m_frameBuffer.resize(ySize + cbSize + crSize);
+
+  std::memcpy(m_frameBuffer.data(), planes[0].data, ySize);
+  std::memcpy(m_frameBuffer.data() + ySize, planes[1].data, cbSize);
+  std::memcpy(m_frameBuffer.data() + ySize + cbSize, planes[2].data, crSize);
+
+  m_currentFrame = {
+    .y = {
+      .stride = planes[0].stride,
+      .data = m_frameBuffer.data()
+    },
+    .cb = {
+      .stride = planes[1].stride,
+      .data = m_frameBuffer.data() + ySize
+    },
+    .cr = {
+      .stride = planes[2].stride,
+      .data = m_frameBuffer.data() + ySize + cbSize
+    }
+  };
+}
+
 bool TheoraVideo::tick()
 {
-  if (finished()) {
-    return false;
+  if (m_frameReady) {
+    retrieveFrame();
+    m_frameReady = false;
+
+    m_thread.run<void>([this]() {
+      while (true) {
+        if (getNextPacket(m_theoraStream->packet) == m_theoraStream->streamNumber) {
+          if (decodeTheoraPacket(m_theoraStream->packet)) {
+            m_frameReady = true;
+            break;
+          }
+        }
+      }
+    });
+
+    std::cout << "Ready!\n";
+    return true;
   }
 
-  if (getNextPacket(m_theoraStream->packet) == m_theoraStream->streamNumber) {
-    if (decodeTheoraPacket(m_theoraStream->packet)) {
-      return true;
-    }
-  }
-
+  std::cout << "Not ready\n";
   return false;
 }
 

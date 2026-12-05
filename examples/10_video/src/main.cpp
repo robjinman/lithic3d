@@ -12,7 +12,7 @@ class Demo : public Game
     Demo(Engine& engine);
 
     float gameViewportAspectRatio() const override { return 1.4f; }
-    void onKeyDown(KeyboardKey) override {}
+    void onKeyDown(KeyboardKey key) override;
     void onKeyUp(KeyboardKey) override {}
     void onButtonDown(GamepadButton) override {}
     void onButtonUp(GamepadButton) override {}
@@ -130,6 +130,18 @@ bool Demo::update()
   m_engine.update({});
 
   return true;
+}
+
+void Demo::onKeyDown(KeyboardKey key)
+{
+  switch (key) {
+    case KeyboardKey::F: {
+      m_engine.logger().info(STR("Simulation thread tick rate: " << m_engine.measuredTickRate()));
+      m_engine.logger().info(STR("Render thread frame rate: " << m_engine.renderer().frameRate()));
+      break;
+    }
+    default: break;
+  }
 }
 
 } // namespace
