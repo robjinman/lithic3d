@@ -136,9 +136,9 @@ class RenderResources
     // Videos
     //
     // Threads: resource
-    virtual void addVideoSurface(ResourceId id, Vec2i resolution) = 0;
+    virtual void addVideoSurface(ResourceId id, Vec2u resolution) = 0;
     // Threads: main
-    virtual void writeVideoSurface(ResourceId id, const char* data) = 0;
+    virtual void writeVideoSurface(ResourceId id, const VideoFrame& frame) = 0;
     // Threads: resource
     virtual void removeVideoSurface(ResourceId id) = 0;
 

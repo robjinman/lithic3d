@@ -6,12 +6,14 @@
 namespace lithic3d
 {
 
+namespace render { struct VideoFrame; }
+
 class Video
 {
   public:
     virtual Vec2u resolution() const = 0;
     virtual bool tick() = 0;
-    virtual const char* currentFrame() const = 0;
+    virtual const render::VideoFrame& currentFrame() const = 0;
 
     virtual ~Video() = default;
 };

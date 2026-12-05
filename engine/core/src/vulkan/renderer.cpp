@@ -208,8 +208,8 @@ class RendererImpl : public Renderer
 
     // Videos
     //
-    void addVideoSurface(ResourceId id, Vec2i resolution) override;
-    void writeVideoSurface(ResourceId id, const char* data) override;
+    void addVideoSurface(ResourceId id, Vec2u resolution) override;
+    void writeVideoSurface(ResourceId id, const VideoFrame& frame) override;
     void removeVideoSurface(ResourceId id) override;
 
     // Meshes
@@ -1361,7 +1361,7 @@ void RendererImpl::createFramebuffers()
   for (size_t i = 0; i < m_swapchainImageViews.size(); ++i) {
     std::array<VkImageView, 2> attachments = {
       m_swapchainImageViews[i],
-      m_depthImage->vkImageView(0)
+      m_depthImage->vkImageViews()[0]
     };
 
     VkFramebufferCreateInfo framebufferInfo{
@@ -1384,7 +1384,7 @@ void RendererImpl::createFramebuffers()
   m_shadowMapFramebuffers.resize(NUM_SHADOW_MAPS);
 
   for (size_t cascade = 0; cascade < NUM_SHADOW_MAPS; ++cascade) {
-    auto attachment = m_resources->getShadowMap().vkImageView(1 + cascade);
+    auto attachment = m_resources->getShadowMap().vkImageViews()[1 + cascade];
 
     VkFramebufferCreateInfo framebufferInfo{
       .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
@@ -2361,7 +2361,7 @@ void RendererImpl::addCubeMap(ResourceId id, std::array<TexturePtr, 6>&& texture
   m_resources->addCubeMap(id, std::move(textures));
 }
 
-void RendererImpl::addVideoSurface(ResourceId id, Vec2i resolution)
+void RendererImpl::addVideoSurface(ResourceId id, Vec2u resolution)
 {
   DBG_TRACE(m_logger);
 
@@ -2375,9 +2375,9 @@ void RendererImpl::removeVideoSurface(ResourceId id)
   m_resources->removeVideoSurface(id);
 }
 
-void RendererImpl::writeVideoSurface(ResourceId id, const char* data)
+void RendererImpl::writeVideoSurface(ResourceId id, const VideoFrame& frame)
 {
-  m_resources->writeVideoSurface(id, data);
+  m_resources->writeVideoSurface(id, frame);
 }
 
 void RendererImpl::addMaterial(ResourceId id, MaterialPtr material)

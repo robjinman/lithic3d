@@ -259,6 +259,7 @@ EntityId FactoryImpl::createVideoPane(EntityId parentId, const std::vector<char>
   sysSpatial.addEntity(id, spatial);
 
   DVideoPtr render = std::make_unique<DVideo>();
+  render->zIndex = 0;
   render->video = loadVideo(videoData);
   render->surface =
     m_renderResourceLoader.loadVideoSurfaceAsync(render->video->resolution()).wait();

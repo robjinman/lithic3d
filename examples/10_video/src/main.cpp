@@ -116,7 +116,7 @@ EntityId Demo::constructCaption()
       .h = pxToUvH(256.f, 256.f)
     },
     .text = "Welcome to Lithic3D!",
-    .zIndex = 0,
+    .zIndex = 5,
     .colour = { 1.f, 1.f, 1.f, 1.f }
   };
 

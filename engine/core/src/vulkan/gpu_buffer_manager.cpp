@@ -75,7 +75,7 @@ class GpuImageImpl : public GpuImage
     GpuImageImpl(const GpuImageImpl& cpy) = delete;
 
     VkImage vkImage() override;
-    VkImageView vkImageView(uint32_t layer) override;
+    const std::vector<VkImageView>& vkImageViews() override;
     VkExtent2D dimensions() const override;
 
     ~GpuImageImpl();
@@ -98,9 +98,9 @@ VkImage GpuImageImpl::vkImage()
   return image;
 }
 
-VkImageView GpuImageImpl::vkImageView(uint32_t layer)
+const std::vector<VkImageView>& GpuImageImpl::vkImageViews()
 {
-  return imageViews[layer];
+  return imageViews;
 }
 
 VkExtent2D GpuImageImpl::dimensions() const
@@ -137,7 +137,7 @@ class GpuBufferManagerImpl : public GpuBufferManager
 
     void update(uint32_t frame) override;
     void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) override;
-    void writeVideoSurface(GpuImage& image, const char* data) override;
+    void writeVideoSurface(GpuImage& image, const VideoFrame& frame) override;
 
     ~GpuBufferManagerImpl();
 
@@ -160,7 +160,7 @@ class GpuBufferManagerImpl : public GpuBufferManager
     GpuBufferPtr createBuffer(size_t size, VmaMemoryUsage memUsage, VkBufferUsageFlags bufferUsage);
 
     void transitionImageLayout(GpuImage& image, VkImageLayout oldLayout, VkImageLayout newLayout,
-      uint32_t layerCount, uint32_t mipLevels);
+      uint32_t layerCount, uint32_t mipLevels, VkImageAspectFlags aspectMask);
     void copyBufferToImage(GpuBuffer& buffer, GpuImage& image, uint32_t width, uint32_t height,
       VkDeviceSize bufferOffset, uint32_t layer);
     GpuImagePtr createTexture(const Texture& texture, VkFormat format, bool genMipmaps);
@@ -447,7 +447,7 @@ void GpuBufferManagerImpl::writeToBuffer(GpuBuffer& buffer_, const char* data, s
 }
 
 void GpuBufferManagerImpl::transitionImageLayout(GpuImage& image, VkImageLayout oldLayout,
-  VkImageLayout newLayout, uint32_t layerCount, uint32_t mipLevels)
+  VkImageLayout newLayout, uint32_t layerCount, uint32_t mipLevels, VkImageAspectFlags aspectMask)
 {
   DBG_TRACE(m_logger);
 
@@ -464,7 +464,7 @@ void GpuBufferManagerImpl::transitionImageLayout(GpuImage& image, VkImageLayout 
     .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
     .image = image.vkImage(),
     .subresourceRange = {
-      .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+      .aspectMask = aspectMask,
       .baseMipLevel = 0,
       .levelCount = mipLevels,
       .baseArrayLayer = 0,
@@ -581,7 +581,7 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
     &image->allocation, nullptr), "Failed to create image");
 
   transitionImageLayout(*image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 6,
-    1);
+    1, VK_IMAGE_ASPECT_COLOR_BIT);
 
   for (uint32_t i = 0; i < 6; ++i) {
     VkDeviceSize offset = i * imageSize;
@@ -589,7 +589,7 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
   }
 
   transitionImageLayout(*image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 6, 1);
+    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 6, 1, VK_IMAGE_ASPECT_COLOR_BIT);
 
   image->imageViews.push_back(createImageView(m_device, image->image, VK_FORMAT_R8G8B8A8_SRGB,
     VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 6, 0, 1));
@@ -754,7 +754,7 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat
     &image->allocation, nullptr), "Failed to create image");
 
   transitionImageLayout(*image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
-    mipLevels);
+    mipLevels, VK_IMAGE_ASPECT_COLOR_BIT);
 
   copyBufferToImage(*stagingBuffer, *image, w, h, 0, 0);
 
@@ -763,7 +763,7 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat
   }
   else {
     transitionImageLayout(*image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, mipLevels);
+      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, mipLevels, VK_IMAGE_ASPECT_COLOR_BIT);
   }
 
   image->imageViews.push_back(createImageView(m_device, image->image, format,
@@ -889,9 +889,9 @@ GpuImagePtr GpuBufferManagerImpl::createVideoSurface(VkExtent2D extent)
   VkImageCreateInfo imageInfo{
     .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
     .pNext = nullptr,
-    .flags = 0,
+    .flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT,
     .imageType = VK_IMAGE_TYPE_2D,
-    .format = VK_FORMAT_R8G8B8A8_SRGB,
+    .format = VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM,
     .extent = VkExtent3D{
       .width = extent.width,
       .height = extent.height,
@@ -916,30 +916,92 @@ GpuImagePtr GpuBufferManagerImpl::createVideoSurface(VkExtent2D extent)
   VK_CHECK(vmaCreateImage(m_allocator, &imageInfo, &allocCreateInfo, &image->image,
     &image->allocation, nullptr), "Failed to create image");
 
-  image->imageViews.push_back(createImageView(m_device, image->image, VK_FORMAT_R8G8B8A8_SRGB,
-    VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_2D, 1, 0, 1));
+  image->imageViews = {
+    createImageView(m_device, image->image, VK_FORMAT_R8_UNORM,
+      VK_IMAGE_ASPECT_PLANE_0_BIT, VK_IMAGE_VIEW_TYPE_2D, 1, 0, 1),
+    createImageView(m_device, image->image, VK_FORMAT_R8_UNORM,
+      VK_IMAGE_ASPECT_PLANE_1_BIT, VK_IMAGE_VIEW_TYPE_2D, 1, 0, 1),
+    createImageView(m_device, image->image, VK_FORMAT_R8_UNORM,
+      VK_IMAGE_ASPECT_PLANE_2_BIT, VK_IMAGE_VIEW_TYPE_2D, 1, 0, 1)
+  };
 
   return image;
 }
 
-void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, const char* data)
+void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, const VideoFrame& frame)
 {
   DBG_TRACE(m_logger);
 
   transitionImageLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
-    1);
+    1, VK_IMAGE_ASPECT_PLANE_0_BIT | VK_IMAGE_ASPECT_PLANE_1_BIT | VK_IMAGE_ASPECT_PLANE_2_BIT);
 
   auto extent = image.dimensions();
 
-  VkDeviceSize imageSize = extent.width * extent.height * 4; // TODO
-  auto stagingBuffer = createStagingBuffer(imageSize);
+  uint32_t ySize = frame.y.stride * extent.height;
+  uint32_t cbSize = frame.cb.stride * extent.height / 2;
+  uint32_t crSize = frame.cr.stride * extent.height / 2;
 
-  memcpy(stagingBuffer->mappedAddress(), data, static_cast<size_t>(imageSize));
+  auto stagingBuffer = createStagingBuffer(ySize + cbSize + crSize);
 
-  copyBufferToImage(*stagingBuffer, image, extent.width, extent.height, 0, 0);
+  memcpy(stagingBuffer->mappedAddress(), frame.y.data, ySize);
+  memcpy(stagingBuffer->mappedAddress() + ySize, frame.cb.data, cbSize);
+  memcpy(stagingBuffer->mappedAddress() + ySize + cbSize, frame.cr.data, crSize);
+
+  VkCommandBuffer commandBuffer = beginSingleTimeCommands();
+
+  uint32_t w = extent.width;
+  uint32_t h = extent.height;
+
+  std::array<VkBufferImageCopy, 3> regions{
+    VkBufferImageCopy{
+      .bufferOffset = 0,
+      .bufferRowLength = frame.y.stride,
+      .bufferImageHeight = h,
+      .imageSubresource = {
+        .aspectMask =  VK_IMAGE_ASPECT_PLANE_0_BIT,
+        .mipLevel = 0,
+        .baseArrayLayer = 0,
+        .layerCount = 1
+      },
+      .imageOffset = { 0, 0, 0 },
+      .imageExtent = { w, h, 1 }
+    },
+    VkBufferImageCopy{
+      .bufferOffset = ySize,
+      .bufferRowLength = frame.cb.stride,
+      .bufferImageHeight = h / 2,
+      .imageSubresource = {
+        .aspectMask = VK_IMAGE_ASPECT_PLANE_1_BIT,
+        .mipLevel = 0,
+        .baseArrayLayer = 0,
+        .layerCount = 1
+      },
+      .imageOffset = { 0, 0, 0 },
+      .imageExtent = { w / 2, h / 2, 1 }
+    },
+    VkBufferImageCopy{
+      .bufferOffset = ySize + cbSize,
+      .bufferRowLength = frame.cr.stride,
+      .bufferImageHeight = h / 2,
+      .imageSubresource = {
+        .aspectMask = VK_IMAGE_ASPECT_PLANE_2_BIT,
+        .mipLevel = 0,
+        .baseArrayLayer = 0,
+        .layerCount = 1
+      },
+      .imageOffset = { 0, 0, 0 },
+      .imageExtent = { w / 2, h / 2, 1 }
+    }
+  };
+
+  vkCmdCopyBufferToImage(commandBuffer, stagingBuffer->vkBuffer(), image.vkImage(),
+    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, regions.size(), regions.data());
+
+  endSingleTimeCommands(commandBuffer);
 
   transitionImageLayout(image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 1);
+    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 1,
+    VK_IMAGE_ASPECT_PLANE_0_BIT | VK_IMAGE_ASPECT_PLANE_1_BIT | VK_IMAGE_ASPECT_PLANE_2_BIT);
 }
 
 GpuBufferManagerImpl::~GpuBufferManagerImpl()

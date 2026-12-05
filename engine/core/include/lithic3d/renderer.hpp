@@ -99,8 +99,8 @@ class Renderer
 
     // Videos
     //
-    virtual void addVideoSurface(ResourceId id, Vec2i resolution) = 0;
-    virtual void writeVideoSurface(ResourceId id, const char* data) = 0;
+    virtual void addVideoSurface(ResourceId id, Vec2u resolution) = 0;
+    virtual void writeVideoSurface(ResourceId id, const VideoFrame& frame) = 0;
     virtual void removeVideoSurface(ResourceId id) = 0;
 
     // Meshes

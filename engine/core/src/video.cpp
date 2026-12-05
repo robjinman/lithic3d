@@ -1,4 +1,5 @@
 #include "lithic3d/video.hpp"
+#include "lithic3d/renderables.hpp"
 #include <ogg/ogg.h>
 #include <theora/codec.h>
 #include <theora/theoradec.h>
@@ -14,6 +15,9 @@
 
 namespace lithic3d
 {
+
+using render::VideoFrame;
+
 namespace
 {
 
@@ -42,12 +46,12 @@ class TheoraVideo : public Video
     explicit TheoraVideo(const std::vector<char>& data);
 
     bool tick() override;
-    const char* currentFrame() const override;
+    const VideoFrame& currentFrame() const override;
     Vec2u resolution() const override;
 
   private:
     std::vector<char> m_data;
-    uint8_t* m_currentFrame = nullptr;
+    VideoFrame m_currentFrame{};
     size_t m_cursor = 0;
     ogg_sync_state m_oggState;
     std::unordered_map<int, OggStreamPtr> m_oggStreams; // TODO: Only keep the theora stream
@@ -76,6 +80,8 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
 
   decodeTheoraHeader();
   decodeTheoraPacket(m_theoraStream->packet);
+
+  ASSERT(m_theoraStream->info.pixel_fmt == TH_PF_420, "Pixel format not supported");
 }
 
 bool TheoraVideo::finished() const
@@ -165,10 +171,20 @@ void TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
     result = th_decode_ycbcr_out(m_theoraStream->ctx, buffer);
     assert(result == 0);
 
-    assert(buffer->width == static_cast<int>(m_theoraStream->info.frame_width));
-    assert(buffer->height == static_cast<int>(m_theoraStream->info.frame_height));
-
-    m_currentFrame = buffer->data;
+    m_currentFrame = {
+      .y = {
+        .stride = buffer[0].stride,
+        .data = reinterpret_cast<char*>(buffer[0].data)
+      },
+      .cb = {
+        .stride = buffer[1].stride,
+        .data = reinterpret_cast<char*>(buffer[1].data)
+      },
+      .cr = {
+        .stride = buffer[2].stride,
+        .data = reinterpret_cast<char*>(buffer[2].data)
+      }
+    };
   }
 }
 
@@ -195,9 +211,9 @@ bool TheoraVideo::tick()
   return false;
 }
 
-const char* TheoraVideo::currentFrame() const
+const VideoFrame& TheoraVideo::currentFrame() const
 {
-  return reinterpret_cast<char*>(m_currentFrame);
+  return m_currentFrame;
 }
 
 } // namespace

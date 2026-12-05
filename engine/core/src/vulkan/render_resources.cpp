@@ -8,7 +8,6 @@
 #include "lithic3d/scoped_lock.hpp"
 #include <map>
 #include <array>
-#include <cstring>
 #include <cassert>
 
 namespace lithic3d
@@ -124,8 +123,8 @@ class RenderResourcesImpl : public RenderResources
 
     // Videos
     //
-    void addVideoSurface(ResourceId id, Vec2i resolution) override;
-    void writeVideoSurface(ResourceId id, const char* data) override;
+    void addVideoSurface(ResourceId id, Vec2u resolution) override;
+    void writeVideoSurface(ResourceId id, const VideoFrame& frame) override;
     void removeVideoSurface(ResourceId id) override;
 
     // Meshes
@@ -415,7 +414,7 @@ void RenderResourcesImpl::removeCubeMap(ResourceId id)
   });
 }
 
-void RenderResourcesImpl::addVideoSurface(ResourceId id, Vec2i resolution)
+void RenderResourcesImpl::addVideoSurface(ResourceId id, Vec2u resolution)
 {
   DBG_TRACE(m_logger);
   assertResourceThread();
@@ -429,12 +428,12 @@ void RenderResourcesImpl::addVideoSurface(ResourceId id, Vec2i resolution)
   }
 }
 
-void RenderResourcesImpl::writeVideoSurface(ResourceId id, const char* data)
+void RenderResourcesImpl::writeVideoSurface(ResourceId id, const VideoFrame& frame)
 {
   SCOPED_LOCK(m_mutex);
 
   auto textureId = m_materials.at(id)->material->textures[0].id();
-  m_bufferManager.writeVideoSurface(*m_textures.at(textureId)->image, data);
+  m_bufferManager.writeVideoSurface(*m_textures.at(textureId)->image, frame);
 }
 
 void RenderResourcesImpl::removeVideoSurface(ResourceId id)
@@ -636,7 +635,7 @@ void RenderResourcesImpl::addSamplerToDescriptorSet(VkDescriptorSet descriptorSe
     for (uint32_t i = 0; i < empty; ++i) {
       dummyImageInfos.push_back(VkDescriptorImageInfo{
         .sampler = m_textureSampler,
-        .imageView = m_dummyTexture->vkImageView(0),
+        .imageView = m_dummyTexture->vkImageViews()[0],
         .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
       });
     }
@@ -708,33 +707,42 @@ void RenderResourcesImpl::addMaterial(ResourceId id, MaterialPtr material)
   m_bufferManager.writeToBuffer(*materialData->ubo, reinterpret_cast<const char*>(&ubo),
     sizeof(ubo));
 
-  //if (material->featureSet.flags.test(MaterialFeatures::HasTexture)) {
+  if (material->featureSet.flags.test(MaterialFeatures::IsVideo)) {
+    MAP_GET(i, m_textures, material->textures[0].id());
+    addSamplerToDescriptorSet(materialData->descriptorSet, SAMPLER_ARRAY_LEN,
+      i->second->image->vkImageViews(), m_textureSampler,
+      static_cast<uint32_t>(MaterialDescriptorSetBindings::TextureSampler));
+  }
+  else { // material->featureSet.flags.test(MaterialFeatures::HasTexture
     std::vector<VkImageView> imageViews;
     for (auto& texture : material->textures) {
       MAP_GET(i, m_textures, texture.id());
-      imageViews.push_back(i->second->image->vkImageView(0));
+      imageViews.push_back(i->second->image->vkImageViews()[0]);
     }
     addSamplerToDescriptorSet(materialData->descriptorSet, SAMPLER_ARRAY_LEN, imageViews,
       m_textureSampler, static_cast<uint32_t>(MaterialDescriptorSetBindings::TextureSampler));
-  //}
+  }
+
   if (material->featureSet.flags.test(MaterialFeatures::HasNormalMap)) {
     std::vector<VkImageView> imageViews;
     for (auto& normalMap : material->normalMaps) {
       MAP_GET(i, m_textures, normalMap.id());
-      imageViews.push_back(i->second->image->vkImageView(0));
+      imageViews.push_back(i->second->image->vkImageViews()[0]);
     }
     addSamplerToDescriptorSet(materialData->descriptorSet, SAMPLER_ARRAY_LEN, imageViews,
       m_normalMapSampler, static_cast<uint32_t>(MaterialDescriptorSetBindings::NormapMapSampler));
   }
+
   if (material->featureSet.flags.test(MaterialFeatures::HasCubeMap)) {
     MAP_GET(i, m_cubeMaps, material->cubeMap.id());
-    VkImageView imageView = i->second->image->vkImageView(0);
+    VkImageView imageView = i->second->image->vkImageViews()[0];
     addSamplerToDescriptorSet(materialData->descriptorSet, 1, { imageView }, m_cubeMapSampler,
       static_cast<uint32_t>(MaterialDescriptorSetBindings::CubeMapSampler));
   }
+
   if (material->splatMap) {
     MAP_GET(i, m_textures, material->splatMap.id());
-    auto imageView = i->second->image->vkImageView(0);
+    auto imageView = i->second->image->vkImageViews()[0];
     addSamplerToDescriptorSet(materialData->descriptorSet, 1, { imageView }, m_splatMapSampler,
       static_cast<uint32_t>(MaterialDescriptorSetBindings::SplatMapSampler));
   }
@@ -1259,7 +1267,7 @@ void RenderResourcesImpl::createMainPassDescriptorSet()
 
     VkDescriptorImageInfo imageInfo{
       .sampler = m_shadowMapSampler,
-      .imageView = m_shadowMapImage->vkImageView(0),
+      .imageView = m_shadowMapImage-> vkImageViews()[0],
       .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
     };
 

@@ -229,6 +229,7 @@ ResourceHandle RenderResourceLoaderImpl::loadVideoSurfaceAsync(Vec2i resolution)
     DBG_TRACE(m_logger);
 
     auto material = std::make_unique<render::Material>();
+    material->featureSet.flags.set(render::MaterialFeatures::IsVideo);
     material->textures = { texture };
 
     m_renderer.addMaterial(id, std::move(material));

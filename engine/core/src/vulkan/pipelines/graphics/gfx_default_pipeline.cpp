@@ -6,9 +6,6 @@
 #include "lithic3d/logger.hpp"
 #include "lithic3d/strings.hpp"
 #include "lithic3d/trace.hpp"
-#include <array>
-#include <numeric>
-#include <cstring>
 
 namespace lithic3d
 {

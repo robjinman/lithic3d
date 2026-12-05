@@ -3,7 +3,6 @@
 #include "lithic3d/renderables.hpp"
 #include <vulkan/vulkan.h>
 #include <memory>
-#include <vector>
 #include <ostream>
 
 namespace lithic3d
@@ -35,7 +34,7 @@ class GpuImage
 {
   public:
     virtual VkImage vkImage() = 0;
-    virtual VkImageView vkImageView(uint32_t index) = 0;
+    virtual const std::vector<VkImageView>& vkImageViews() = 0;
     virtual VkExtent2D dimensions() const = 0;
 
     virtual ~GpuImage() = default;
@@ -61,7 +60,7 @@ class GpuBufferManager
 
     virtual void update(uint32_t frame) = 0;  // Call every frame
     virtual void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) = 0;
-    virtual void writeVideoSurface(GpuImage& image, const char* data) = 0;
+    virtual void writeVideoSurface(GpuImage& image, const VideoFrame& frame) = 0;
 
     virtual ~GpuBufferManager() = default;
 

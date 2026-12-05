@@ -348,6 +348,19 @@ struct BitmapFont
   Rectf textureSection;
 };
 
+struct VideoFramePlane
+{
+  int stride = 0;
+  const char* data = 0;
+};
+
+struct VideoFrame
+{
+  VideoFramePlane y;
+  VideoFramePlane cb;
+  VideoFramePlane cr;
+};
+
 TexturePtr loadRgbaTexture(const std::vector<char>& data);
 TexturePtr loadGreyscaleTexture(const std::vector<char>& data);
 
