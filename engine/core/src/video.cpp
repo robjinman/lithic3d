@@ -70,9 +70,6 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
 
   OGG_CHECK(0, ogg_sync_init(&m_oggState), "Failed to initialise ogg bitstream");
 
-  ogg_page page;
-  ogg_sync_pageout(&m_oggState, &page); // TODO: Need this?
-
   m_theoraStream = std::make_unique<TheoraStream>();
 
   th_info_init(&m_theoraStream->info);
@@ -104,6 +101,7 @@ int TheoraVideo::getNextPage(ogg_page& page)
     OGG_CHECK(0, ogg_sync_wrote(&m_oggState, n), "Failed to write buffer");
 
     if (m_cursor == m_data.size()) {
+      ASSERT(ogg_sync_pageout(&m_oggState, &page) == 1, "Error constructing final page");
       break;
     }
   }
