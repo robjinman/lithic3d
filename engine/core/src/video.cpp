@@ -61,7 +61,7 @@ class TheoraVideo : public Video
     int getNextPage(ogg_page& page);
     int getNextPacket(ogg_packet& packet);
     void decodeTheoraHeader();
-    void decodeTheoraPacket(ogg_packet& packet);
+    bool decodeTheoraPacket(ogg_packet& packet);
 };
 
 TheoraVideo::TheoraVideo(const std::vector<char>& data)
@@ -159,7 +159,7 @@ void TheoraVideo::decodeTheoraHeader()
   assert(m_theoraStream->streamNumber != -1);
 }
 
-void TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
+bool TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
 {
   ogg_int64_t granulePos = -1;
   int result = th_decode_packetin(m_theoraStream->ctx, &packet, &granulePos);
@@ -183,7 +183,11 @@ void TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
         .data = reinterpret_cast<char*>(buffer[2].data)
       }
     };
+
+    return true;
   }
+
+  return false;
 }
 
 Vec2u TheoraVideo::resolution() const
@@ -201,9 +205,9 @@ bool TheoraVideo::tick()
   }
 
   if (getNextPacket(m_theoraStream->packet) == m_theoraStream->streamNumber) {
-    decodeTheoraPacket(m_theoraStream->packet);
-
-    return true;
+    if (decodeTheoraPacket(m_theoraStream->packet)) {
+      return true;
+    }
   }
 
   return false;

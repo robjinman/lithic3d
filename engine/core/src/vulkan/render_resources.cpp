@@ -46,7 +46,8 @@ using MeshDataPtr = std::unique_ptr<MeshData>;
 struct TextureData
 {
   //TexturePtr texture;
-  GpuImagePtr image;
+  GpuImagePtr image = nullptr;
+  GpuBufferPtr stagingBuffer = nullptr; // For frequently updated textures (e.g. video surfaces)
 };
 
 using TextureDataPtr = std::unique_ptr<TextureData>;
@@ -433,7 +434,17 @@ void RenderResourcesImpl::writeVideoSurface(ResourceId id, const VideoFrame& fra
   SCOPED_LOCK(m_mutex);
 
   auto textureId = m_materials.at(id)->material->textures[0].id();
-  m_bufferManager.writeVideoSurface(*m_textures.at(textureId)->image, frame);
+  auto& texture = *m_textures.at(textureId);
+
+  if (!texture.stagingBuffer) {
+    auto extent = texture.image->dimensions();
+    uint32_t ySize = frame.y.stride * extent.height;
+    uint32_t cbSize = frame.cb.stride * extent.height / 2;
+    uint32_t crSize = frame.cr.stride * extent.height / 2;
+    texture.stagingBuffer = m_bufferManager.createStagingBuffer(ySize + cbSize + crSize);
+  }
+
+  m_bufferManager.writeVideoSurface(*texture.image, *texture.stagingBuffer, frame);
 }
 
 void RenderResourcesImpl::removeVideoSurface(ResourceId id)

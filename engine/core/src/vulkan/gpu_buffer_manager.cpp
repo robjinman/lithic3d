@@ -137,7 +137,8 @@ class GpuBufferManagerImpl : public GpuBufferManager
 
     void update(uint32_t frame) override;
     void writeToBuffer(GpuBuffer& buffer, const char* data, size_t size) override;
-    void writeVideoSurface(GpuImage& image, const VideoFrame& frame) override;
+    void writeVideoSurface(GpuImage& image, GpuBuffer& stagingBuffer,
+      const VideoFrame& frame) override;
 
     ~GpuBufferManagerImpl();
 
@@ -928,7 +929,8 @@ GpuImagePtr GpuBufferManagerImpl::createVideoSurface(VkExtent2D extent)
   return image;
 }
 
-void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, const VideoFrame& frame)
+void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, GpuBuffer& stagingBuffer,
+  const VideoFrame& frame)
 {
   DBG_TRACE(m_logger);
 
@@ -941,11 +943,9 @@ void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, const VideoFrame& 
   uint32_t cbSize = frame.cb.stride * extent.height / 2;
   uint32_t crSize = frame.cr.stride * extent.height / 2;
 
-  auto stagingBuffer = createStagingBuffer(ySize + cbSize + crSize);
-
-  memcpy(stagingBuffer->mappedAddress(), frame.y.data, ySize);
-  memcpy(stagingBuffer->mappedAddress() + ySize, frame.cb.data, cbSize);
-  memcpy(stagingBuffer->mappedAddress() + ySize + cbSize, frame.cr.data, crSize);
+  memcpy(stagingBuffer.mappedAddress(), frame.y.data, ySize);
+  memcpy(stagingBuffer.mappedAddress() + ySize, frame.cb.data, cbSize);
+  memcpy(stagingBuffer.mappedAddress() + ySize + cbSize, frame.cr.data, crSize);
 
   VkCommandBuffer commandBuffer = beginSingleTimeCommands();
 
@@ -994,7 +994,7 @@ void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, const VideoFrame& 
     }
   };
 
-  vkCmdCopyBufferToImage(commandBuffer, stagingBuffer->vkBuffer(), image.vkImage(),
+  vkCmdCopyBufferToImage(commandBuffer, stagingBuffer.vkBuffer(), image.vkImage(),
     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, regions.size(), regions.data());
 
   endSingleTimeCommands(commandBuffer);
