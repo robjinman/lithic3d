@@ -16,7 +16,7 @@ class ERequestDeletion : public Event
       : Event(g_strRequestDeletion)
       , entityId(entityId) {}
 
-    ERequestDeletion(EntityId entityId, const EntityIdSet& targets)
+    ERequestDeletion(EntityId entityId, const std::set<EntityId>& targets)
       : Event(g_strRequestDeletion, targets)
       , entityId(entityId) {}
 

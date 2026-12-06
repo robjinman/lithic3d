@@ -5,6 +5,7 @@
 #include "units.hpp"
 #include <functional>
 #include <optional>
+#include <set>
 
 namespace lithic3d
 {
@@ -15,7 +16,7 @@ class Event
     explicit Event(HashedString name)
       : name(name) {}
 
-    Event(HashedString name, const EntityIdSet& targets)
+    Event(HashedString name, const std::set<EntityId>& targets)
       : name(name)
       , targets(targets) {}
 
@@ -36,7 +37,7 @@ class Event
     virtual ~Event() = default;
 
     HashedString name;
-    std::optional<EntityIdSet> targets;
+    std::optional<std::set<EntityId>> targets;
 };
 
 using EventPtr = std::unique_ptr<Event>;

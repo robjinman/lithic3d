@@ -121,8 +121,9 @@ class SysSpatialImpl : public SysSpatial
     void updateShadowFrustums(const Frustum& shadow0, const Frustum& shadow1,
       const Frustum& shadow2) override;
 
-    //EntityIdSet getIntersecting(const Frustum& frustum) const override;
-    EntityIdSet getIntersecting(const Vec3f& rayStart, const Vec3f& rayEnd) const override;
+    //std::vector<EntityId> getIntersecting(const Frustum& frustum) const override;
+    std::vector<EntityId> getIntersecting(const Vec3f& rayStart,
+      const Vec3f& rayEnd) const override;
 
     void addEntity(EntityId entityId, const DSpatial& data) override;
     EntityId root() const override;
@@ -195,7 +196,7 @@ const Aabb& SysSpatialImpl::getAabb(EntityId entityId) const
   return m_ecs.componentStore().component<CBoundingBox>(entityId).modelSpaceAabb;
 }
 
-//EntityIdSet SysSpatialImpl::getIntersecting(const Frustum& frustum) const
+//std::vector<EntityId> SysSpatialImpl::getIntersecting(const Frustum& frustum) const
 //{
 //  return m_octree->getIntersecting(frustum);
 //}
@@ -226,9 +227,10 @@ void SysSpatialImpl::updateShadowFrustums(const Frustum& shadow0, const Frustum&
   getAndSortIntersecting(shadow2, m_shadow2Visible);
 }
 
-EntityIdSet SysSpatialImpl::getIntersecting(const Vec3f& rayStart, const Vec3f& rayEnd) const
+std::vector<EntityId> SysSpatialImpl::getIntersecting(const Vec3f& rayStart,
+  const Vec3f& rayEnd) const
 {
-  EntityIdSet entities;
+  std::vector<EntityId> entities;
   auto entries = m_octree->getIntersecting(rayStart, rayEnd);
 
   for (auto& entry : entries) {
@@ -665,7 +667,7 @@ void SysSpatialImpl::setEnabled(EntityId entityId, bool enabled)
   }
 
   if (enabled) {
-    m_eventSystem.raiseEvent(EEntityEnable{entityId, EntityIdSet{ entityId }});
+    m_eventSystem.raiseEvent(EEntityEnable{entityId, { entityId }});
   }
 }
 

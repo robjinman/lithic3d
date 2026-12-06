@@ -11,8 +11,6 @@ using EntityId = uint64_t;
 
 constexpr EntityId NULL_ENTITY_ID = 0;
 
-using EntityIdSet = std::vector<EntityId>;
-
 class EntityIdAllocator
 {
   public:

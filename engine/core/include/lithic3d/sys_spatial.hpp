@@ -16,7 +16,7 @@ const HashedString g_strEntityEnable = hashString("entity_enable");
 class EEntityEnable : public Event
 {
   public:
-    EEntityEnable(EntityId entityId, const EntityIdSet& targets)
+    EEntityEnable(EntityId entityId, const std::set<EntityId>& targets)
       : Event(g_strEntityEnable, targets)
       , entityId(entityId) {}
 
@@ -168,8 +168,9 @@ class SysSpatial : public System
     virtual void updateShadowFrustums(const Frustum& shadow0, const Frustum& shadow1,
       const Frustum& shadow2) = 0;
 
-    //virtual EntityIdSet getIntersecting(const Frustum& frustum) const = 0;
-    virtual EntityIdSet getIntersecting(const Vec3f& rayStart, const Vec3f& rayEnd) const = 0;
+    //virtual std::vector<EntityId> getIntersecting(const Frustum& frustum) const = 0;
+    virtual std::vector<EntityId> getIntersecting(const Vec3f& rayStart,
+      const Vec3f& rayEnd) const = 0;
 
     virtual ~SysSpatial() = default;
 
