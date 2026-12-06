@@ -78,7 +78,7 @@ EntityId Demo::constructVideo()
 {
   auto& sysSpatial = m_engine.ecs().system<SysSpatial>();
 
-  auto videoData = m_engine.fileSystem().appDataDirectory()->readFile("videos/video.ogx");
+  auto videoData = m_engine.fileSystem().appDataDirectory()->readFile("videos/video.ogv");
   Rectf rect{
     .x = 0.f,
     .y = 0.f,

@@ -5,7 +5,6 @@
 #include <theora/codec.h>
 #include <theora/theoradec.h>
 #include <unordered_map>
-#include <iostream> // TODO
 
 #define OGG_CHECK(expected, fnCall, msg) \
   { \
@@ -58,8 +57,10 @@ class TheoraVideo : public Video
     std::vector<char> m_frameBuffer;
     size_t m_cursor = 0;
     ogg_sync_state m_oggState;
-    std::unordered_map<int, OggStreamPtr> m_oggStreams; // TODO: Only keep the theora stream
+    OggStreamPtr m_oggStream;
     TheoraStreamPtr m_theoraStream;
+    uint32_t m_ticksPerFrame = 0;
+    uint32_t m_tick = 0;
     Thread m_thread;
     std::atomic<bool> m_frameReady = false;
 
@@ -67,7 +68,8 @@ class TheoraVideo : public Video
     //
     bool finished() const;
     int getNextPage(ogg_page& page);
-    int getNextPacket(ogg_packet& packet);
+    bool getNextPageForStream(int streamNumber, ogg_page& page);
+    void getNextTheoraPacket(ogg_packet& packet);
     void decodeTheoraHeader();
     bool decodeTheoraPacket(ogg_packet& packet);
 
@@ -82,12 +84,22 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
 
   OGG_CHECK(0, ogg_sync_init(&m_oggState), "Failed to initialise ogg bitstream");
 
+  m_oggStream = std::make_unique<OggStream>();
   m_theoraStream = std::make_unique<TheoraStream>();
 
   th_info_init(&m_theoraStream->info);
   th_comment_init(&m_theoraStream->comment);
 
+  ogg_page page;
+  ogg_sync_pageout(&m_oggState, &page);
+
   decodeTheoraHeader();
+
+  float numerator = static_cast<float>(m_theoraStream->info.fps_numerator);
+  float denominator = static_cast<float>(m_theoraStream->info.fps_denominator);
+  uint32_t fps = static_cast<uint32_t>(0.5f + numerator / denominator);
+  ASSERT(TICKS_PER_SECOND % fps == 0, "Video frame rate must be factor of TICKS_PER_SECOND");
+  m_ticksPerFrame = TICKS_PER_SECOND / fps;
 
   ASSERT(m_theoraStream->info.pixel_fmt == TH_PF_420, "Pixel format not supported");
 
@@ -106,7 +118,7 @@ int TheoraVideo::getNextPage(ogg_page& page)
 {
   assert(!finished());
 
-  while (ogg_sync_pageout(&m_oggState, &page) != 1) {
+  while (true) {
     size_t chunkSize = 4096;
     char* buffer = ogg_sync_buffer(&m_oggState, chunkSize);
 
@@ -116,63 +128,96 @@ int TheoraVideo::getNextPage(ogg_page& page)
 
     OGG_CHECK(0, ogg_sync_wrote(&m_oggState, n), "Failed to write buffer");
 
-    if (m_cursor == m_data.size()) {
-      ASSERT(ogg_sync_pageout(&m_oggState, &page) == 1, "Error constructing final page");
-      break;
+    int result = ogg_sync_pageout(&m_oggState, &page);
+    ASSERT(result != -1, "Error constructing page");
+
+    if (result == 1) {
+      return ogg_page_serialno(&page);
+    }
+  }
+}
+
+bool TheoraVideo::getNextPageForStream(int streamNumber, ogg_page& page)
+{
+  while (getNextPage(page) != streamNumber) {
+    if (finished()) {
+      return false;
     }
   }
 
-  return ogg_page_serialno(&page);
+  return true;
 }
 
-int TheoraVideo::getNextPacket(ogg_packet& packet)
+void TheoraVideo::getNextTheoraPacket(ogg_packet& packet)
 {
-  int serial = 0;
-  int result = 0;
-  while (result == 0) {
-    ogg_page page;
-    serial = getNextPage(page);
+  while (!finished()) {
+    int result = ogg_stream_packetout(&m_oggStream->state, &packet);
+    ASSERT(result != -1, "Error reading packet from stream");
 
-    if (!m_oggStreams.contains(serial)) {
-      auto i = m_oggStreams.insert({ serial, std::make_unique<OggStream>() }).first;
+    if (result == 1) {
+      break;
+    }
+
+    // If packet is incomplete, fetch more data and try again
+    if (result == 0) {
+      ogg_page page;
+      getNextPageForStream(m_theoraStream->streamNumber, page);
+      OGG_CHECK(0, ogg_stream_pagein(&m_oggStream->state, &page), "Failed to submit page");
+    }
+  }
+}
+
+void TheoraVideo::decodeTheoraHeader()
+{
+  std::unordered_map<int, OggStreamPtr> streams;
+
+  while (true) {
+    ogg_page page;
+    getNextPage(page);
+
+    int serial = ogg_page_serialno(&page);
+    if (m_theoraStream->streamNumber != -1 && m_theoraStream->streamNumber != serial) {
+      continue;
+    }
+
+    auto i = streams.find(serial);
+
+    if (i == streams.end()) {
+      i = streams.insert({ serial, std::make_unique<OggStream>() }).first;
       auto& stream = *i->second;
 
       ASSERT(ogg_page_bos(&page), "Expected beginning of stream");
       OGG_CHECK(0, ogg_stream_init(&stream.state, serial), "Failed to initialise stream");
     }
 
-    auto i = m_oggStreams.find(serial);
     auto& stream = *i->second;
 
     OGG_CHECK(0, ogg_stream_pagein(&stream.state, &page), "Failed to submit page");
 
-    result = ogg_stream_packetout(&stream.state, &packet);
-    ASSERT(result != -1, "Error reading packet from stream");
-  }
+    // If packet is incomplete, fetch more data and try again
+    int result = ogg_stream_packetout(&stream.state, &m_theoraStream->packet);
+    if (result == -1) {
+      continue;
+    }
 
-  assert(result == 1);
-  return serial;
-}
+    if (result == 0) {
+      continue;
+    }
 
-void TheoraVideo::decodeTheoraHeader()
-{
-  while (!finished()) {
-    int streamNumber = getNextPacket(m_theoraStream->packet);
-
-    int result = th_decode_headerin(&m_theoraStream->info, &m_theoraStream->comment,
+    result = th_decode_headerin(&m_theoraStream->info, &m_theoraStream->comment,
       &m_theoraStream->setup, &m_theoraStream->packet);
 
-    // First data packet
-    if (result == 0) {
+    if (result > 0) {       // Header packet
+      m_theoraStream->streamNumber = serial;
+    }
+    else if (result == 0) { // First data packet
+      m_oggStream = std::move(i->second);
       m_theoraStream->ctx = th_decode_alloc(&m_theoraStream->info, m_theoraStream->setup);
       assert(&m_theoraStream->ctx != nullptr);
 
-      m_theoraStream->streamNumber = streamNumber;
       break;
     }
   }
-
-  assert(m_theoraStream->streamNumber != -1);
 }
 
 bool TheoraVideo::decodeTheoraPacket(ogg_packet& packet)
@@ -230,26 +275,27 @@ void TheoraVideo::retrieveFrame()
 
 bool TheoraVideo::tick()
 {
-  if (m_frameReady) {
+  ++m_tick;
+
+  if (m_frameReady && m_tick >= m_ticksPerFrame) {
     retrieveFrame();
     m_frameReady = false;
+    m_tick = 0;
 
     m_thread.run<void>([this]() {
-      while (true) {
-        if (getNextPacket(m_theoraStream->packet) == m_theoraStream->streamNumber) {
-          if (decodeTheoraPacket(m_theoraStream->packet)) {
-            m_frameReady = true;
-            break;
-          }
+      while (!finished()) {
+        getNextTheoraPacket(m_theoraStream->packet);
+
+        if (decodeTheoraPacket(m_theoraStream->packet)) {
+          m_frameReady = true;
+          break;
         }
       }
     });
 
-    std::cout << "Ready!\n";
     return true;
   }
 
-  std::cout << "Not ready\n";
   return false;
 }
 
