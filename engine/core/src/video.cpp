@@ -24,7 +24,12 @@ namespace
 
 struct OggStream
 {
-  ogg_stream_state state;
+  ogg_stream_state state{};
+
+  ~OggStream()
+  {
+    ogg_stream_clear(&state);
+  }
 };
 
 using OggStreamPtr = std::unique_ptr<OggStream>;
@@ -51,10 +56,18 @@ class TheoraVideo : public Video
     const VideoFrame& currentFrame() const override;
     Vec2u resolution() const override;
 
+    void play(bool loop) override;
+    void stop() override;
+    void restart() override;
+
+    ~TheoraVideo() override;
+
   private:
     std::vector<char> m_data;
     VideoFrame m_currentFrame{};
     std::vector<char> m_frameBuffer;
+    bool m_playing = false;
+    bool m_repeats = false;
     size_t m_cursor = 0;
     ogg_sync_state m_oggState;
     OggStreamPtr m_oggStream;
@@ -76,16 +89,30 @@ class TheoraVideo : public Video
     // Main thread
     //
     void retrieveFrame();
+    void cleanUp();
+    void initialise();
 };
 
 TheoraVideo::TheoraVideo(const std::vector<char>& data)
 {
   m_data = data;
 
-  OGG_CHECK(0, ogg_sync_init(&m_oggState), "Failed to initialise ogg bitstream");
-
   m_oggStream = std::make_unique<OggStream>();
   m_theoraStream = std::make_unique<TheoraStream>();
+
+  initialise();
+}
+
+void TheoraVideo::cleanUp()
+{
+  th_decode_free(m_theoraStream->ctx);
+  ogg_stream_reset(&m_oggStream->state);
+  ogg_sync_clear(&m_oggState);
+}
+
+void TheoraVideo::initialise()
+{
+  OGG_CHECK(0, ogg_sync_init(&m_oggState), "Failed to initialise ogg bitstream");
 
   th_info_init(&m_theoraStream->info);
   th_comment_init(&m_theoraStream->comment);
@@ -106,7 +133,31 @@ TheoraVideo::TheoraVideo(const std::vector<char>& data)
   m_thread.run<void>([this]() {
     decodeTheoraPacket(m_theoraStream->packet);
     m_frameReady = true;
-  });
+  }).wait();
+}
+
+void TheoraVideo::play(bool loop)
+{
+  m_playing = true;
+  m_repeats = loop;
+}
+
+void TheoraVideo::stop()
+{
+  m_playing = false;
+}
+
+void TheoraVideo::restart()
+{
+  m_thread.waitAll();
+
+  cleanUp();
+
+  m_cursor = 0;
+  m_frameReady = false;
+  m_tick = 0;
+
+  initialise();
 }
 
 bool TheoraVideo::finished() const
@@ -275,6 +326,16 @@ void TheoraVideo::retrieveFrame()
 
 bool TheoraVideo::tick()
 {
+  if (!m_playing) {
+    if (m_repeats) {
+      restart();
+      m_playing = true;
+    }
+    else {
+      return false;
+    }
+  }
+
   ++m_tick;
 
   if (m_frameReady && m_tick >= m_ticksPerFrame) {
@@ -282,16 +343,21 @@ bool TheoraVideo::tick()
     m_frameReady = false;
     m_tick = 0;
 
-    m_thread.run<void>([this]() {
-      while (!finished()) {
-        getNextTheoraPacket(m_theoraStream->packet);
+    if (!finished()) {
+      m_thread.run<void>([this]() {
+        while (!finished()) {
+          getNextTheoraPacket(m_theoraStream->packet);
 
-        if (decodeTheoraPacket(m_theoraStream->packet)) {
-          m_frameReady = true;
-          break;
+          if (decodeTheoraPacket(m_theoraStream->packet)) {
+            m_frameReady = true;
+            break;
+          }
         }
-      }
-    });
+      });
+    }
+    else {
+      m_playing = false;
+    }
 
     return true;
   }
@@ -302,6 +368,11 @@ bool TheoraVideo::tick()
 const VideoFrame& TheoraVideo::currentFrame() const
 {
   return m_currentFrame;
+}
+
+TheoraVideo::~TheoraVideo()
+{
+  th_decode_free(m_theoraStream->ctx);
 }
 
 } // namespace

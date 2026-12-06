@@ -134,10 +134,28 @@ bool Demo::update()
 
 void Demo::onKeyDown(KeyboardKey key)
 {
+  auto& sysRender2d = m_engine.ecs().system<SysRender2d>();
+
   switch (key) {
     case KeyboardKey::F: {
       m_engine.logger().info(STR("Simulation thread tick rate: " << m_engine.measuredTickRate()));
       m_engine.logger().info(STR("Render thread frame rate: " << m_engine.renderer().frameRate()));
+      break;
+    }
+    case KeyboardKey::S: {
+      sysRender2d.stopVideo(m_video);
+      break;
+    }
+    case KeyboardKey::R: {
+      sysRender2d.restartVideo(m_video);
+      break;
+    }
+    case KeyboardKey::P: {
+      sysRender2d.playVideo(m_video, false);
+      break;
+    }
+    case KeyboardKey::L: {
+      sysRender2d.playVideo(m_video, true);
       break;
     }
     default: break;

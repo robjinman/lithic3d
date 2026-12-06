@@ -186,7 +186,9 @@ class SysRender2dImpl : public SysRender2d
     void addEntity(EntityId entityId, const DQuad& data) override;
     void addEntity(EntityId entityId, DVideoPtr video) override;
 
-    void playVideo(EntityId id) override;
+    void playVideo(EntityId id, bool loop) override;
+    void stopVideo(EntityId id) override;
+    void restartVideo(EntityId id) override;
 
     void addScissor(ScissorId id, const Recti& scissor) override;
 
@@ -518,9 +520,19 @@ bool SysRender2dImpl::hasEntity(EntityId entityId) const
   return m_componentStore.hasComponentForEntity<CSprite>(entityId);
 }
 
-void SysRender2dImpl::playVideo(EntityId id)
+void SysRender2dImpl::playVideo(EntityId id, bool loop)
 {
-  // TODO
+  m_videos.at(id)->play(loop);
+}
+
+void SysRender2dImpl::stopVideo(EntityId id)
+{
+  m_videos.at(id)->stop();
+}
+
+void SysRender2dImpl::restartVideo(EntityId id)
+{
+  m_videos.at(id)->restart();
 }
 
 Camera2d& SysRender2dImpl::camera()

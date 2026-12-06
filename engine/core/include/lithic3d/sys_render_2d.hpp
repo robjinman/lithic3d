@@ -172,7 +172,9 @@ class SysRender2d : public System
     virtual void addEntity(EntityId entityId, const DQuad& data) = 0;
     virtual void addEntity(EntityId entityId, DVideoPtr data) = 0;
 
-    virtual void playVideo(EntityId id) = 0;
+    virtual void playVideo(EntityId id, bool loop) = 0;
+    virtual void stopVideo(EntityId id) = 0;
+    virtual void restartVideo(EntityId id) = 0;
 
     virtual void setZIndex(EntityId entityId, uint32_t zIndex) = 0;
     virtual void setTextureRect(EntityId entityId, const Rectf& textureRect) = 0;
