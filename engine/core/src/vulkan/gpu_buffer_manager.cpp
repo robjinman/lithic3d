@@ -952,10 +952,14 @@ void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, GpuBuffer& staging
   uint32_t w = extent.width;
   uint32_t h = extent.height;
 
+  assert(frame.y.stride >= 0);
+  assert(frame.cb.stride >= 0);
+  assert(frame.cr.stride >= 0);
+
   std::array<VkBufferImageCopy, 3> regions{
     VkBufferImageCopy{
       .bufferOffset = 0,
-      .bufferRowLength = frame.y.stride,
+      .bufferRowLength = static_cast<uint32_t>(frame.y.stride),
       .bufferImageHeight = h,
       .imageSubresource = {
         .aspectMask =  VK_IMAGE_ASPECT_PLANE_0_BIT,
@@ -968,7 +972,7 @@ void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, GpuBuffer& staging
     },
     VkBufferImageCopy{
       .bufferOffset = ySize,
-      .bufferRowLength = frame.cb.stride,
+      .bufferRowLength = static_cast<uint32_t>(frame.cb.stride),
       .bufferImageHeight = h / 2,
       .imageSubresource = {
         .aspectMask = VK_IMAGE_ASPECT_PLANE_1_BIT,
@@ -981,7 +985,7 @@ void GpuBufferManagerImpl::writeVideoSurface(GpuImage& image, GpuBuffer& staging
     },
     VkBufferImageCopy{
       .bufferOffset = ySize + cbSize,
-      .bufferRowLength = frame.cr.stride,
+      .bufferRowLength = static_cast<uint32_t>(frame.cr.stride),
       .bufferImageHeight = h / 2,
       .imageSubresource = {
         .aspectMask = VK_IMAGE_ASPECT_PLANE_2_BIT,
