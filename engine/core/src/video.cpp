@@ -372,7 +372,8 @@ const VideoFrame& TheoraVideo::currentFrame() const
 
 TheoraVideo::~TheoraVideo()
 {
-  th_decode_free(m_theoraStream->ctx);
+  m_thread.waitAll();
+  cleanUp();
 }
 
 } // namespace
