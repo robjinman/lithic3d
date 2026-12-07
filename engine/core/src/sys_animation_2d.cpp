@@ -115,6 +115,9 @@ bool SysAnimation2dImpl::updateAnimation(EntityId entityId, AnimationState& anim
   auto& anim = *m_animations.at(animState.id);
   auto& renderComp = m_componentStore.component<CRender2d>(entityId);
   auto& localTComp = m_componentStore.component<CLocalTransform>(entityId);
+  auto& flagsComp = m_componentStore.component<CSpatialFlags>(entityId);
+
+  flagsComp.flags.set(SpatialFlags::Dirty);
 
   size_t numFrames = anim.frames.size();
   Tick elapsed = animState.tick;
