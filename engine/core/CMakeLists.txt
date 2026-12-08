@@ -171,6 +171,7 @@ elseif(PLATFORM_WINDOWS)
     OpenSSL::SSL
     OpenAL::OpenAL
     fmt::fmt
+    winmm
   )
 elseif(PLATFORM_OSX)
   find_package(Vulkan REQUIRED)

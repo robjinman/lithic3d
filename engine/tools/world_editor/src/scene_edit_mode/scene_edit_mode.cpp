@@ -524,15 +524,15 @@ XmlNodePtr SceneEditModeImpl::writeTerrainXml(const SliceState& slice)
     auto& piece = m_core.engine().worldLoader().terrainBuilder().getTerrainPiece(entity.id);
 
     auto xmlTerrainPiece = createXmlNode("terrain_piece");
-    xmlTerrainPiece->setAttribute("height_map", piece.heightMapFile);
+    xmlTerrainPiece->setAttribute("height_map", piece.heightMapFile.string());
     xmlTerrainPiece->setAttribute("inverted", piece.inverted ? "true" : "false");
 
     auto xmlSplatMap = createXmlNode("splat_map");
-    xmlSplatMap->setAttribute("file", piece.splatMapFile);
+    xmlSplatMap->setAttribute("file", piece.splatMapFile.string());
 
     for (auto& texture : piece.splatTextures) {
       auto xmlTexture = createXmlNode("texture");
-      xmlTexture->setAttribute("file", texture);
+      xmlTexture->setAttribute("file", texture.string());
 
       xmlSplatMap->addChild(std::move(xmlTexture));
     }
