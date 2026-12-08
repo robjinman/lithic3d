@@ -1,6 +1,6 @@
 # Edit accordingly
 
-set(GAME_BUNDLE_IDENTIFIER "com.freeholdapps.axes")
+set(GAME_BUNDLE_IDENTIFIER "com.freeholdapps.video")
 set(GAME_DISPLAY_NAME "Lithic3D Demo")
 set(GAME_SHORT_NAME "video")
 set(GAME_VERSION_MAJOR "1")

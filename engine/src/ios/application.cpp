@@ -68,7 +68,7 @@ ApplicationImpl::ApplicationImpl(const char* bundlePath, const char* appSupportP
     .bottom = 50
   };
   auto renderer = createRenderer(*m_windowDelegate, *resourceManager, config.paths, *logger,
-    margins);
+    margins, false);
 
   logger->info("Compiling shaders...");
 
