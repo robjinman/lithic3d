@@ -196,13 +196,25 @@ BoundingBox BoundingBoxPanel::getBoundingBox() const
 class CollisionSubtypePanel
 {
   public:
+    CollisionSubtypePanel(EntityId entityId)
+      : m_entityId(entityId) {}
+
     virtual wxWindow* getWxPtr() = 0;
     virtual void setActive() = 0;
     virtual bool hasChanges() const = 0;
     virtual void repopulateFromMode() = 0;
+    virtual EntityId entityId() const;
 
     virtual ~CollisionSubtypePanel() = default;
+
+  private:
+    EntityId m_entityId;
 };
+
+EntityId CollisionSubtypePanel::entityId() const
+{
+  return m_entityId;
+}
 
 using CollisionSubtypePanelPtr = std::unique_ptr<CollisionSubtypePanel>;
 
@@ -226,7 +238,8 @@ class DynamicBoxPanel : public CollisionSubtypePanel
 
 DynamicBoxPanel::DynamicBoxPanel(wxWindow* parent, EntityId entityId, EditorCore& editorCore,
   EntityEditMode& mode)
-  : m_core(editorCore)
+  : CollisionSubtypePanel(entityId)
+  , m_core(editorCore)
   , m_mode(mode)
 {
   m_window = new wxPanel(parent, wxID_ANY);
@@ -298,7 +311,8 @@ class StaticBoxPanel : public CollisionSubtypePanel
 
 StaticBoxPanel::StaticBoxPanel(wxWindow* parent, EntityId entityId, uint32_t index,
   EditorCore& editorCore, EntityEditMode& mode)
-  : m_core(editorCore)
+  : CollisionSubtypePanel(entityId)
+  , m_core(editorCore)
   , m_mode(mode)
   , m_index(index)
 {
@@ -380,7 +394,8 @@ class CylinderPanel : public CollisionSubtypePanel
 
 CylinderPanel::CylinderPanel(wxWindow* parent, EntityId entityId, uint32_t index,
   EditorCore& editorCore, EntityEditMode& mode)
-  : m_core(editorCore)
+  : CollisionSubtypePanel(entityId)
+  , m_core(editorCore)
   , m_mode(mode)
   , m_index(index)
 {
@@ -527,7 +542,8 @@ class SpherePanel : public CollisionSubtypePanel
 
 SpherePanel::SpherePanel(wxWindow* parent, EntityId entityId, uint32_t index,
   EditorCore& editorCore, EntityEditMode& mode)
-  : m_core(editorCore)
+  : CollisionSubtypePanel(entityId)
+  , m_core(editorCore)
   , m_mode(mode)
   , m_index(index)
 {
@@ -655,7 +671,9 @@ class AggregatePanel : public CollisionSubtypePanel
     std::vector<CollisionSubtypePanelPtr> m_partPanels;
     wxChoicebook* m_chcParts = nullptr;
 
+    EntityId createPart(CollisionComponentType type);
     void onPartCreate();
+    void onPartClone();
     void onPartSelect();
 };
 
@@ -674,7 +692,8 @@ class ClientData : public wxClientData
 
 AggregatePanel::AggregatePanel(wxWindow* parent, EntityId entityId, EditorCore& editorCore,
   EntityEditMode& mode)
-  : m_core(editorCore)
+  : CollisionSubtypePanel(entityId)
+  , m_core(editorCore)
   , m_mode(mode)
   , m_entityId(entityId)
 {
@@ -691,19 +710,23 @@ AggregatePanel::AggregatePanel(wxWindow* parent, EntityId entityId, EditorCore& 
   //m_cboType->Insert("Polyhedron", 1, new ClientData(CollisionComponentType::Polyhedron));
 
   auto btnCreate = new wxButton(m_window, wxID_ANY, "Create new");
+  auto btnClone = new wxButton(m_window, wxID_ANY, "Clone selected");
   auto hbox = new wxBoxSizer(wxHORIZONTAL);
   hbox->Add(m_cboType, wxSizerFlags(1).Expand());
+  hbox->Add(btnClone, wxSizerFlags(1).Expand());
   hbox->Add(btnCreate, wxSizerFlags(1).Expand());
 
-  m_partInfoPanel = new wxPanel(m_window, wxID_ANY);
+  // TODO: What is this for?
+  //m_partInfoPanel = new wxPanel(m_window, wxID_ANY);
 
   vbox->Add(m_chcParts, wxSizerFlags(1).Expand());
   vbox->Add(hbox, wxSizerFlags(0).Expand());
-  vbox->Add(m_partInfoPanel, wxSizerFlags(1).Expand());
+  //vbox->Add(m_partInfoPanel, wxSizerFlags(1).Expand());
 
   m_window->SetSizer(vbox);
 
   btnCreate->Bind(wxEVT_BUTTON, [this](wxEvent&) { onPartCreate(); });
+  btnClone->Bind(wxEVT_BUTTON, [this](wxEvent&) { onPartClone(); });
   m_chcParts->Bind(wxEVT_CHOICEBOOK_PAGE_CHANGED, [this](wxEvent&) { onPartSelect(); });
 
   auto& sysCollision = m_core.engine().ecs().system<SysCollision>();
@@ -784,29 +807,70 @@ void AggregatePanel::onPartSelect()
   m_partPanels[idx]->setActive();
 }
 
-void AggregatePanel::onPartCreate()
+void AggregatePanel::onPartClone()
 {
-  auto& componentStore = m_core.engine().ecs().componentStore();
-  auto& sysCollision = m_core.engine().ecs().system<SysCollision>();
-
-  auto clientData = m_cboType->GetClientObject(m_cboType->GetSelection());
-
-  if (clientData == nullptr) {
+  int idx = m_chcParts->GetSelection();
+  if (idx == wxNOT_FOUND) {
     return;
   }
 
-  auto type = dynamic_cast<const ClientData<CollisionComponentType>*>(clientData)->value;
+  auto& componentStore = m_core.engine().ecs().componentStore();
+  auto& sysCollision = m_core.engine().ecs().system<SysCollision>();
+
+  auto toClonePartId = m_partPanels[idx]->entityId();
+  auto type = sysCollision.componentType(toClonePartId);
+
+  createPart(type);
+
+  int newPartIdx = m_chcParts->GetSelection();
+
+  ShapePtr shape = nullptr;
+
+  switch (type) {
+    case CollisionComponentType::StaticBox: {
+      auto& box = componentStore.component<CCollisionBox>(toClonePartId).boundingBox;
+      shape = createBoxShape(box);
+
+      break;
+    }
+    case CollisionComponentType::Cylinder: {
+      auto& cylinder = componentStore.component<CCollisionCylinder>(toClonePartId).cylinder;
+      shape = createCylinderShape(cylinder);
+
+      break;
+    }
+    case CollisionComponentType::Sphere: {
+      auto& sphere = componentStore.component<CCollisionSphere>(toClonePartId).ovoid;
+      shape = createOvoidShape(sphere);
+
+      break;
+    }
+    default: {
+      EXCEPTION("Unexpected component type in aggregate");
+    }
+  }
+
+  m_mode.updateShape(*shape, newPartIdx);
+  m_partPanels.back()->repopulateFromMode();
+}
+
+EntityId AggregatePanel::createPart(CollisionComponentType type)
+{
+  auto& componentStore = m_core.engine().ecs().componentStore();
+  auto& sysCollision = m_core.engine().ecs().system<SysCollision>();
 
   size_t n = sysCollision.getAggregateChildren(m_entityId).size();
 
   CollisionSubtypePanelPtr panel;
   std::string typeName = "";
 
+  EntityId partId = NULL_ENTITY_ID;
+
   switch (type) {
     case CollisionComponentType::StaticBox: {
       typeName = "Static box";
 
-      auto partId = sysCollision.addPartToAggregate(m_entityId, CollisionComponentType::StaticBox);
+      partId = sysCollision.addPartToAggregate(m_entityId, CollisionComponentType::StaticBox);
       auto& comp = componentStore.component<CCollisionBox>(partId);
       m_mode.addShape(*createBoxShape(comp.boundingBox));
       panel = std::make_unique<StaticBoxPanel>(m_window, partId, n, m_core, m_mode);
@@ -816,7 +880,7 @@ void AggregatePanel::onPartCreate()
     case CollisionComponentType::Cylinder: {
       typeName = "Cylinder";
 
-      auto partId = sysCollision.addPartToAggregate(m_entityId, CollisionComponentType::Cylinder);
+      partId = sysCollision.addPartToAggregate(m_entityId, CollisionComponentType::Cylinder);
       auto& comp = componentStore.component<CCollisionCylinder>(partId);
       m_mode.addShape(*createCylinderShape(comp.cylinder));
       panel = std::make_unique<CylinderPanel>(m_window, partId, n, m_core, m_mode);
@@ -826,7 +890,7 @@ void AggregatePanel::onPartCreate()
     case CollisionComponentType::Sphere: {
       typeName = "Sphere";
 
-      auto partId = sysCollision.addPartToAggregate(m_entityId, CollisionComponentType::Sphere);
+      partId = sysCollision.addPartToAggregate(m_entityId, CollisionComponentType::Sphere);
       auto& comp = componentStore.component<CCollisionSphere>(partId);
       m_mode.addShape(*createOvoidShape(comp.ovoid));
       panel = std::make_unique<SpherePanel>(m_window, partId, n, m_core, m_mode);
@@ -842,6 +906,21 @@ void AggregatePanel::onPartCreate()
   m_chcParts->AddPage(m_partPanels.back()->getWxPtr(), STR("[" << n << "] " << typeName));
 
   m_chcParts->SetSelection(n);
+
+  return partId;
+}
+
+void AggregatePanel::onPartCreate()
+{
+  auto clientData = m_cboType->GetClientObject(m_cboType->GetSelection());
+
+  if (clientData == nullptr) {
+    return;
+  }
+
+  auto type = dynamic_cast<const ClientData<CollisionComponentType>*>(clientData)->value;
+
+  createPart(type);
 }
 
 class CollisionComponentPanel : public ComponentPanel
