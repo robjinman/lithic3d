@@ -127,7 +127,7 @@ If you used the supplied build environment, be aware that the symlink to your ga
 
 #### Android
 
-The build output is an AAB bundle located under build/android/gradle_output/outputs/bundle, which can be installed using the [bundle tool](https://github.com/google/bundletool/releases).
+The build output is an AAB bundle located under build/android/gradle_output/GAME/outputs/bundle, which can be installed using the [bundle tool](https://github.com/google/bundletool/releases).
 
 Convert the bundle to APKs
 

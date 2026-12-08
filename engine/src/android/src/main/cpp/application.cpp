@@ -138,7 +138,8 @@ Application::Application(AndroidVulkanWindowDelegatePtr windowDelegate, FileSyst
   auto audioSystem = createAudioSystem(config.paths.soundsDir, *logger);
   auto resourceManager = createResourceManager(*logger);
   m_windowDelegate->onWindowInit();
-  auto renderer = createRenderer(*m_windowDelegate, *resourceManager, config.paths, *logger, {});
+  auto renderer = createRenderer(*m_windowDelegate, *resourceManager, config.paths, *logger, {},
+    false);
 
   m_screenSize = renderer->getScreenSize();
 

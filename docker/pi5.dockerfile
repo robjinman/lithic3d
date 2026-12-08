@@ -24,7 +24,7 @@ RUN ./cmake-3.28.1-linux-x86_64.sh --skip-license --prefix=/usr/local
 
 USER builduser
 RUN git clone https://github.com/microsoft/vcpkg.git
-RUN cd vcpkg && git checkout 5fa0f075 && ./bootstrap-vcpkg.sh
+RUN cd vcpkg && git checkout 2fb57e1c && ./bootstrap-vcpkg.sh
 
 ADD ./pi5/vulkan/1.4.341.1 /vulkan
 ADD ./pi5/sysroot /sysroot

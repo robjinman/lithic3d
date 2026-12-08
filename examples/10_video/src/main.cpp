@@ -48,6 +48,8 @@ Demo::Demo(Engine& engine)
   constructLight();
   m_video = constructVideo();
   constructCaption();
+
+  m_engine.ecs().system<SysRender2d>().playVideo(m_video, true);
 }
 
 EntityId Demo::constructLight()

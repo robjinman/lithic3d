@@ -1,4 +1,5 @@
 #include <lithic3d/logger.hpp>
+#include <lithic3d/scoped_lock.hpp>
 #include <android/log.h>
 #include <mutex>
 #include <thread>
