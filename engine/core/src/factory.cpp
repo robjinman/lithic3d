@@ -33,7 +33,9 @@ class FactoryImpl : public Factory
 
     EntityId createShape(EntityId parentId, MeshPtr mesh, const Vec4f& colour) override;
     EntityId createShape(EntityId parentId, MeshPtr mesh, MaterialHandle material) override;
-    MaterialHandle createMaterialAsync(const fs::path& texturePath, bool genMipmaps) override;
+    MaterialHandle createMaterialAsync(const fs::path& texture, bool genMipmaps) override;
+    MaterialHandle createMaterialAsync(const fs::path& texture, const fs::path& normalMap,
+      bool genMipmaps) override;
     EntityId createStaticCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       MaterialHandle material, float restitution, float friction) override;
     EntityId createDynamicCuboid(EntityId parentId, const Vec3f& sizeInMetres,
@@ -68,11 +70,14 @@ void FactoryImpl::createCubeMesh()
     .vertexLayout = {
       BufferUsage::AttrPosition,
       BufferUsage::AttrNormal,
-      BufferUsage::AttrTexCoord
+      BufferUsage::AttrTexCoord,
+      BufferUsage::AttrTangent // TODO
     },
-    .flags{ bitflag(MeshFeatures::CastsShadow) | bitflag(MeshFeatures::IsInstanced) } // TODO
+    .flags{ bitflag(MeshFeatures::CastsShadow) | bitflag(MeshFeatures::IsInstanced) | bitflag(MeshFeatures::HasTangents) } // TODO
   };
   mesh->maxInstances = 2000; // TODO
+
+  render::computeMeshTangents(*mesh); // TODO
 
   m_cubeMesh = m_renderResourceLoader.loadMeshAsync(std::move(mesh)).wait();
 }
@@ -147,8 +152,7 @@ EntityId FactoryImpl::createShape(EntityId parentId, MeshPtr mesh, const Vec4f& 
   return createShape(parentId, std::move(mesh), materialHandle);
 }
 
-MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texturePath,
-  bool genMipmaps)
+MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texture, bool genMipmaps)
 {
   auto material = std::make_unique<Material>();
   material->featureSet = MaterialFeatureSet{
@@ -156,7 +160,22 @@ MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texturePath,
       bitflag(MaterialFeatures::HasTexture)
     }
   };
-  material->textures = { m_renderResourceLoader.loadTextureAsync(texturePath, genMipmaps) };
+  material->textures = { m_renderResourceLoader.loadTextureAsync(texture, genMipmaps) };
+
+  return m_renderResourceLoader.loadMaterialAsync(std::move(material));
+}
+
+MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texture, const fs::path& normalMap,
+  bool genMipmaps)
+{
+  auto material = std::make_unique<Material>();
+  material->featureSet = MaterialFeatureSet{
+    .flags{
+      bitflag(MaterialFeatures::HasTexture) | bitflag(MaterialFeatures::HasNormalMap)
+    }
+  };
+  material->textures = { m_renderResourceLoader.loadTextureAsync(texture, genMipmaps) };
+  material->normalMaps = { m_renderResourceLoader.loadTextureAsync(normalMap, genMipmaps) };
 
   return m_renderResourceLoader.loadMaterialAsync(std::move(material));
 }

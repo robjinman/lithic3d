@@ -44,7 +44,7 @@
     },
     {
       "name": "openal-soft",
-      "version": "1.25.2"
+      "version": "1.23.1"
     },
     {
       "name": "openssl",

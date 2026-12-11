@@ -169,9 +169,12 @@ void EditorCoreImpl::lookAt(EntityId entityId, const Vec3f& dir)
   auto& camera = sysRender3d.camera();
 
   auto d = dir.normalise();
-  auto entityPos = getTranslation(sysSpatial.getGlobalTransform(entityId));
 
-  camera.setPosition(entityPos - d * m_activeTranslation);
+  if (entityId != NULL_ENTITY_ID) {
+    auto entityPos = getTranslation(sysSpatial.getGlobalTransform(entityId));
+    camera.setPosition(entityPos - d * m_activeTranslation);
+  }
+
   camera.setDirection(d);
 
   positionCursor();

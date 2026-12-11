@@ -246,6 +246,62 @@ MeshPtr cuboid(const Vec3f& size, const Vec2f& textureSize)
   return mesh;
 }
 
+void computeMeshTangents(Mesh& mesh)
+{
+  auto& posBuffer = getBuffer(mesh.attributeBuffers, BufferUsage::AttrPosition);
+  auto& uvBuffer = getBuffer(mesh.attributeBuffers, BufferUsage::AttrTexCoord);
+
+  auto positions = posBuffer.data.data<Vec3f>();
+  auto texCoords = uvBuffer.data.data<Vec2f>();
+  auto indices = mesh.indexBuffer.data.data<uint16_t>();
+
+  DBG_ASSERT(positions.size() == texCoords.size(), "Expected equal number of positions and UVs");
+  DBG_ASSERT(indices.size() % 3 == 0, "Expected indices buffer size to be multiple of 3");
+
+  std::vector<Vec3f> tangents(positions.size());
+
+  size_t n = indices.size();
+  for (size_t i = 0; i < n; i += 3) {
+    uint16_t aIdx = indices[i];
+    uint16_t bIdx = indices[i + 1];
+    uint16_t cIdx = indices[i + 2];
+
+    auto& posA = positions[aIdx];
+    auto& posB = positions[bIdx];
+    auto& posC = positions[cIdx];
+
+    auto& uvA = texCoords[aIdx];
+    auto& uvB = texCoords[bIdx];
+    auto& uvC = texCoords[cIdx];
+
+    // TODO: Simplify. Don't need the bitangent
+
+    Mat2x2f M = inverse(Mat2x2f{
+      uvB[0] - uvA[0], uvC[0] - uvB[0],
+      uvB[1] - uvA[1], uvC[1] - uvB[1]
+    });
+
+    Vec3f E = posB - posA;
+    Vec3f F = posC - posB;
+
+    Mat3x2f EF{
+      E[0], F[0],
+      E[1], F[1],
+      E[2], F[2]
+    };
+
+    Mat3x2f TB = EF * M;
+
+    Vec3f T{ TB.at(0, 0), TB.at(1, 0), TB.at(2, 0) };
+
+    tangents[aIdx] += T;
+    tangents[bIdx] += T;
+    tangents[cIdx] += T;
+  }
+
+  mesh.attributeBuffers.push_back(Buffer{AlignedBytes{tangents}, BufferUsage::AttrTangent});
+}
+
 MeshPtr capsule(float height, float radius)
 {
   // TODO

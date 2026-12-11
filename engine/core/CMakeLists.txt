@@ -79,7 +79,7 @@ set(ENGINE_LIB_TARGET "${ENGINE_LIB_TARGET}" PARENT_SCOPE)
 find_package(tinyxml2 REQUIRED)
 find_package(Stb REQUIRED)
 find_package(OpenAL CONFIG REQUIRED)
-find_package(fmt REQUIRED)  # For OpenAL
+#find_package(fmt REQUIRED)  # For OpenAL
 find_package(Ogg REQUIRED)
 find_package(unofficial-theora REQUIRED)
 find_package(Ktx REQUIRED)
@@ -114,7 +114,7 @@ if(PLATFORM_LINUX)
     GPUOpen::VulkanMemoryAllocator
     OpenSSL::SSL
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
   )
 elseif(PLATFORM_ANDROID)
   find_package(Vulkan REQUIRED)
@@ -138,7 +138,7 @@ elseif(PLATFORM_ANDROID)
     Vulkan::Vulkan
     GPUOpen::VulkanMemoryAllocator
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
   )
   include("${GAME_PROJECT_DIRECTORY}/game.cmake")
   add_subdirectory("${GAME_PROJECT_DIRECTORY}" "game")
@@ -171,7 +171,7 @@ elseif(PLATFORM_WINDOWS)
     GPUOpen::VulkanMemoryAllocator
     OpenSSL::SSL
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
     winmm
   )
 elseif(PLATFORM_OSX)
@@ -187,7 +187,7 @@ elseif(PLATFORM_OSX)
     GPUOpen::VulkanMemoryAllocator
     OpenSSL::SSL
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
   )
 elseif(PLATFORM_IOS)
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../platform/ios/cmake")
@@ -203,7 +203,7 @@ elseif(PLATFORM_IOS)
   )
 
   if(NOT DEFINED IOS_SIMULATOR)
-    target_link_libraries(${ENGINE_LIB_TARGET} PUBLIC OpenAL::OpenAL fmt::fmt)
+    target_link_libraries(${ENGINE_LIB_TARGET} PUBLIC OpenAL::OpenAL)# fmt::fmt)
   endif()
 endif()
 

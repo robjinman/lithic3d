@@ -381,6 +381,8 @@ MeshPtr capsule(float height, float radius);
 MeshPtr sphere(float radius);
 MeshPtr cylinder(float height, float radius, bool withClosedEnds);
 
+void computeMeshTangents(Mesh& mesh);
+
 std::vector<char> createVertexArray(const Mesh& mesh);
 
 } // namespace render

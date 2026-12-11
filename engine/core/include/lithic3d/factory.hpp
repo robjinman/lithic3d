@@ -13,8 +13,10 @@ class Factory
     virtual EntityId createShape(EntityId parentId, render::MeshPtr mesh, const Vec4f& colour) = 0;
     virtual EntityId createShape(EntityId parentId, render::MeshPtr mesh,
       render::MaterialHandle material) = 0;
-    virtual render::MaterialHandle createMaterialAsync(const std::filesystem::path& texturePath,
+    virtual render::MaterialHandle createMaterialAsync(const std::filesystem::path& texture,
       bool genMipmaps) = 0;
+    virtual render::MaterialHandle createMaterialAsync(const std::filesystem::path& texture,
+      const std::filesystem::path& normalMap, bool genMipmaps) = 0;
     virtual EntityId createStaticCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       render::MaterialHandle material, float restitution, float friction) = 0;
     virtual EntityId createDynamicCuboid(EntityId parentId, const Vec3f& sizeInMetres,
