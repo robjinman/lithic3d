@@ -180,6 +180,8 @@ If Vulkan isn't found, source the setup-env.sh file before building for iOS
     . ~/VulkanSDK/1.3.280.1/iOS/setup-env.sh
 ```
 
+If you get an error message complaining about missing provisioning profiles, make sure you've set up your provisioning profiles and set GAME_APPLE_TEAM_ID and GAME_BUNDLE_IDENTIFIER correctly in game.cmake.
+
 To install on the device
 
 ```
