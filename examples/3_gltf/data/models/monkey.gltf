@@ -64,12 +64,12 @@
 		{
 			"mimeType":"image/png",
 			"name":"bricks_normal",
-			"uri":"bricks_normal.png"
+			"uri":"bricks_normal.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"bricks_colour",
-			"uri":"bricks_colour.png"
+			"uri":"bricks_colour.ktx2"
 		}
 	],
 	"accessors":[
