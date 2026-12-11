@@ -30,7 +30,11 @@ const bool MOBILE_PLATFORM = true;
 const Platform PLATFORM = Platform::iOS;
 const std::string PLATFORM_NAME = "ios";
 const bool MOBILE_PLATFORM = true;
-#else // PLATFORM_LINUX
+#elif defined(PLATFORM_LINUX) && defined(PLATFORM_EMBEDDED)
+const Platform PLATFORM = Platform::Linux;
+const std::string PLATFORM_NAME = "embedded";
+const bool MOBILE_PLATFORM = false;
+#elif defined(PLATFORM_LINUX)
 const Platform PLATFORM = Platform::Linux;
 const std::string PLATFORM_NAME = "linux";
 const bool MOBILE_PLATFORM = false;

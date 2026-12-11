@@ -8,7 +8,11 @@
     "openal-soft",
     "openssl",
     "libogg",
-    "libtheora"
+    "libtheora",
+    {
+      "name": "ktx",
+      "features": [ "vulkan" ]
+    }
   ],
   "overrides": [
     {
@@ -33,7 +37,7 @@
     },
     {
       "name": "openal-soft",
-      "version": "1.24.3#1"
+      "version": "1.23.1"
     },
     {
       "name": "openssl",
@@ -46,6 +50,10 @@
     {
       "name": "libtheora",
       "version": "1.2.0"
+    },
+    {
+      "name": "ktx",
+      "version": "4.4.2"
     }
   ]
 }

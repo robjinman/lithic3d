@@ -608,7 +608,6 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
   return image;
 }
 
-// TODO: Generate mipmaps offline
 void GpuBufferManagerImpl::generateMipmaps(VkImage image, VkFormat format, int32_t width,
   int32_t height, uint32_t mipLevels)
 {
@@ -718,7 +717,13 @@ GpuImagePtr GpuBufferManagerImpl::createTextureFromKtx(const Texture& texture)
   KTX_CHECK(ktxTexture2_CreateFromMemory(texture.data.data(), texture.data.size(),
     KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktxTex), "Failed to create KTX texture");
 
-  KTX_CHECK(ktxTexture2_TranscodeBasis(ktxTex, KTX_TTF_BC7_RGBA, 0),
+#if defined(PLATFORM_ANDROID) || defined(PLATFORM_IOS) || defined(PLATFORM_EMBEDDED)
+  auto transcodeFormat = KTX_TTF_ASTC_4x4_RGBA;
+#else
+  auto transcodeFormat = KTX_TTF_BC7_RGBA;
+#endif
+
+  KTX_CHECK(ktxTexture2_TranscodeBasis(ktxTex, transcodeFormat, 0),
     "Failed to transcode KTX texture");
 
   uint32_t w = ktxTex->baseWidth;
