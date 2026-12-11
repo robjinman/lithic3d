@@ -5,7 +5,6 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 #include <fstream>
-#include <cassert>
 #include <set>
 
 namespace lithic3d
@@ -44,6 +43,7 @@ TexturePtr loadTexture(const std::vector<char>& data, int stbPixelLayout)
   }
 
   TexturePtr texture = std::make_unique<Texture>();
+  texture->format = TextureFormat::RGBA_RAW;
   texture->width = width;
   texture->height = height;
   texture->channels = channels;
@@ -57,12 +57,22 @@ TexturePtr loadTexture(const std::vector<char>& data, int stbPixelLayout)
 
 } // namespace
 
-TexturePtr loadRgbaTexture(const std::vector<char>& data)
+TexturePtr loadRgbaPngTexture(const std::vector<char>& data)
 {
   return loadTexture(data, STBI_rgb_alpha);
 }
 
-TexturePtr loadGreyscaleTexture(const std::vector<char>& data)
+TexturePtr loadRgbaKtxTexture(const std::vector<char>& data)
+{
+  TexturePtr texture = std::make_unique<Texture>();
+  texture->format = TextureFormat::KTX;
+  texture->data.resize(data.size());
+  std::memcpy(texture->data.data(), data.data(), data.size());
+
+  return texture;
+}
+
+TexturePtr loadGreyscalePngTexture(const std::vector<char>& data)
 {
   return loadTexture(data, STBI_grey);
 }

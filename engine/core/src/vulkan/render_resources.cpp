@@ -300,6 +300,7 @@ void RenderResourcesImpl::initialise()
 void RenderResourcesImpl::createDummyTexture()
 {
   Texture texture{
+    .format = TextureFormat::RGBA_RAW,
     .width = 1,
     .height = 1,
     .channels = 4,

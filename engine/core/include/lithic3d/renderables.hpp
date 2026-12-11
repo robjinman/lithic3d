@@ -157,11 +157,18 @@ class AlignedBytes
     char* m_alignedPtr = nullptr;
 };
 
+enum class TextureFormat
+{
+  RGBA_RAW,
+  KTX
+};
+
 struct Texture
 {
-  uint32_t width = 0;
-  uint32_t height = 0;
-  uint32_t channels = 3;
+  TextureFormat format = TextureFormat::RGBA_RAW;
+  uint32_t width = 0;     //
+  uint32_t height = 0;    // Only applies to RGBA_RAW
+  uint32_t channels = 4;  //
   std::vector<uint8_t> data;
 };
 
@@ -361,8 +368,9 @@ struct VideoFrame
   VideoFramePlane cr;
 };
 
-TexturePtr loadRgbaTexture(const std::vector<char>& data);
-TexturePtr loadGreyscaleTexture(const std::vector<char>& data);
+TexturePtr loadRgbaPngTexture(const std::vector<char>& data);
+TexturePtr loadRgbaKtxTexture(const std::vector<char>& data);
+TexturePtr loadGreyscalePngTexture(const std::vector<char>& data);
 
 const Buffer& getBuffer(const std::vector<Buffer>& buffers, BufferUsage usage);
 

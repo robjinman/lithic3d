@@ -4,6 +4,7 @@
 #include "lithic3d/trace.hpp"
 #include "lithic3d/thread.hpp"
 #include "lithic3d/strings.hpp"
+#include <ktxvulkan.h>
 #define VMA_STATIC_VULKAN_FUNCTIONS 0
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 1
 //#define VMA_DEBUG_MARGIN 16
@@ -704,9 +705,17 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat
 {
   DBG_TRACE(m_logger);
 
-  ASSERT(texture.data.size() % 4 == 0, "Texture data size should be multiple of 4");
+  // TODO
+  format = VK_FORMAT_BC7_SRGB_BLOCK;
 
-  VkDeviceSize imageSize = texture.data.size();
+  ktxTexture2* ktxTex;
+  ktxTexture2_CreateFromMemory(texture.data.data(), texture.data.size(), 0, &ktxTex);
+  ktxTexture2_TranscodeBasis(ktxTex, KTX_TTF_BC7_RGBA, 0);
+
+  //ASSERT(texture.data.size() % 4 == 0, "Texture data size should be multiple of 4");
+
+  //VkDeviceSize imageSize = texture.data.size();
+  VkDeviceSize imageSize = ktxTex->dataSize;
   auto stagingBuffer = createStagingBuffer(imageSize);
 
   memcpy(stagingBuffer->mappedAddress(), texture.data.data(), static_cast<size_t>(imageSize));
