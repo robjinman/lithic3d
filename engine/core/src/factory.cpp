@@ -47,11 +47,12 @@ class FactoryImpl : public Factory
     Ecs& m_ecs;
     ModelLoader& m_modelLoader;
     RenderResourceLoader& m_renderResourceLoader;
-    MeshHandle m_cubeMesh;
+    MeshHandle m_cubeMeshNoTangents;
+    MeshHandle m_cubeMeshWithTangents;
 
     void createCuboidCommonComponents(EntityId id, EntityId parentId, const Vec3f& size,
       MaterialHandle material);
-    void createCubeMesh();
+    void createCubeMesh(bool withTangents);
 };
 
 FactoryImpl::FactoryImpl(Ecs& ecs, ModelLoader& modelLoader,
@@ -60,10 +61,11 @@ FactoryImpl::FactoryImpl(Ecs& ecs, ModelLoader& modelLoader,
   , m_modelLoader(modelLoader)
   , m_renderResourceLoader(renderResourceLoader)
 {
-  createCubeMesh();
+  createCubeMesh(true);
+  createCubeMesh(false);
 }
 
-void FactoryImpl::createCubeMesh()
+void FactoryImpl::createCubeMesh(bool withTangents)
 {
   auto mesh = render::cuboid({ 1.f, 1.f, 1.f }, { 1.f, 1.f });
   mesh->featureSet = MeshFeatureSet{
@@ -71,15 +73,19 @@ void FactoryImpl::createCubeMesh()
       BufferUsage::AttrPosition,
       BufferUsage::AttrNormal,
       BufferUsage::AttrTexCoord,
-      BufferUsage::AttrTangent // TODO
+      withTangents ? BufferUsage::AttrTangent : BufferUsage::None
     },
-    .flags{ bitflag(MeshFeatures::CastsShadow) | bitflag(MeshFeatures::IsInstanced) | bitflag(MeshFeatures::HasTangents) } // TODO
+    .flags{ bitflag(MeshFeatures::CastsShadow) | bitflag(MeshFeatures::IsInstanced) }
   };
+  mesh->featureSet.flags.set(MeshFeatures::HasTangents, withTangents);
   mesh->maxInstances = 2000; // TODO
 
-  render::computeMeshTangents(*mesh); // TODO
+  if (withTangents) {
+    render::computeMeshTangents(*mesh);
+  }
 
-  m_cubeMesh = m_renderResourceLoader.loadMeshAsync(std::move(mesh)).wait();
+  auto& handle = withTangents ? m_cubeMeshWithTangents : m_cubeMeshNoTangents;
+  handle = m_renderResourceLoader.loadMeshAsync(std::move(mesh)).wait();
 }
 
 // TODO: Move this
@@ -196,10 +202,12 @@ void FactoryImpl::createCuboidCommonComponents(EntityId id, EntityId parentId,
 
   sysSpatial.addEntity(id, spatial);
 
+  bool hasNormalMap = material.features.flags.test(MaterialFeatures::HasNormalMap);
+
   auto model = std::make_unique<Model>();
   model->submodels.push_back(
     std::unique_ptr<Submodel>(new Submodel{
-      .lods = { m_cubeMesh },
+      .lods = { hasNormalMap ? m_cubeMeshWithTangents : m_cubeMeshNoTangents },
       .material = material.wait(),
       .skin = nullptr,
       .jointTransforms{}

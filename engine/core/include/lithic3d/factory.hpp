@@ -13,6 +13,7 @@ class Factory
     virtual EntityId createShape(EntityId parentId, render::MeshPtr mesh, const Vec4f& colour) = 0;
     virtual EntityId createShape(EntityId parentId, render::MeshPtr mesh,
       render::MaterialHandle material) = 0;
+    // TODO: genMipmaps only applicable to PNG textures. Create PNG/KTX versions?
     virtual render::MaterialHandle createMaterialAsync(const std::filesystem::path& texture,
       bool genMipmaps) = 0;
     virtual render::MaterialHandle createMaterialAsync(const std::filesystem::path& texture,
