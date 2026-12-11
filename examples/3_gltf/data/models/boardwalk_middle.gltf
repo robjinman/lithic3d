@@ -130,22 +130,22 @@
 		{
 			"mimeType":"image/png",
 			"name":"rope_normal",
-			"uri":"rope_normal.png"
+			"uri":"rope_normal.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"rope_colour",
-			"uri":"rope_colour.png"
+			"uri":"rope_colour.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"outdoor_planks_normal",
-			"uri":"outdoor_planks_normal.png"
+			"uri":"outdoor_planks_normal.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"outdoor_planks_colour",
-			"uri":"outdoor_planks_colour.png"
+			"uri":"outdoor_planks_colour.ktx2"
 		}
 	],
 	"accessors":[

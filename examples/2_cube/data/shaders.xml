@@ -44,12 +44,12 @@
         <position>true</position>
         <normal>true</normal>
         <uv>true</uv>
-        <tangent>false</tangent>
+        <tangent>*</tangent>
         <joint_indices>false</joint_indices>
         <joint_weights>false</joint_weights>
       </vertex_layout>
       <flags>
-        <is_instanced>false</is_instanced>
+        <is_instanced>*</is_instanced>
         <is_skybox>false</is_skybox>
         <is_animated>false</is_animated>
         <!--<has_tangents>*</has_tangents>-->
@@ -62,7 +62,7 @@
       <flags>
         <has_transparency>false</has_transparency>
         <has_texture>*</has_texture>
-        <has_normal_map>false</has_normal_map>
+        <has_normal_map>*</has_normal_map>
         <has_cube_map>false</has_cube_map>
         <is_double_sided>false</is_double_sided>
       </flags>
@@ -83,7 +83,7 @@
         <joint_weights>false</joint_weights>
       </vertex_layout>
       <flags>
-        <is_instanced>false</is_instanced>
+        <is_instanced>*</is_instanced>
         <is_skybox>false</is_skybox>
         <is_animated>false</is_animated>
         <!--<has_tangents>*</has_tangents>-->

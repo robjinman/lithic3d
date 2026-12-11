@@ -211,6 +211,10 @@ std::vector<EntityIdAndType> SceneEditModeImpl::getEntities() const
 
 void SceneEditModeImpl::onKeyDown(KeyboardKey key)
 {
+  m_core.onKeyDown(key);
+
+  bool shift = m_core.inputState().keysPressed.contains(KeyboardKey::ShiftLeft);
+
   switch (key) {
     case KeyboardKey::R: {
       auto& camera = m_core.engine().ecs().system<SysRender3d>().camera();
@@ -222,19 +226,15 @@ void SceneEditModeImpl::onKeyDown(KeyboardKey key)
       break;
     }
     case KeyboardKey::Up: {
-      m_core.lookAt(m_selectedEntityId, { 0.f, 0.f, 1.f });
+      m_core.lookAt(m_selectedEntityId, { 0.f, shift ? -1.f : 1.f, 0.f });
       break;
     }
     case KeyboardKey::Down: {
-      m_core.lookAt(m_selectedEntityId, { 0.f, 0.f, -1.f });
-      break;
-    }
-    case KeyboardKey::Left: {
-      m_core.lookAt(m_selectedEntityId, { -1.f, 0.f, 0.f });
+      m_core.lookAt(m_selectedEntityId, { 0.f, 0.f, shift ? -1.f : 1.f });
       break;
     }
     case KeyboardKey::Right: {
-      m_core.lookAt(m_selectedEntityId, { 1.f, 0.f, 0.f });
+      m_core.lookAt(m_selectedEntityId, { shift ? -1.f : 1.f, 0.f, 0.f });
       break;
     }
     default: break;

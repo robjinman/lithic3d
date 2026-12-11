@@ -4,12 +4,21 @@
 #include "lithic3d/trace.hpp"
 #include "lithic3d/thread.hpp"
 #include "lithic3d/strings.hpp"
+#include <ktxvulkan.h>
 #define VMA_STATIC_VULKAN_FUNCTIONS 0
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 1
 //#define VMA_DEBUG_MARGIN 16
 //#define VMA_DEBUG_DETECT_CORRUPTION 1
 #include <vk_mem_alloc.h>
 #include <cstring>
+
+#define KTX_CHECK(fnCall, msg) \
+  { \
+    KTX_error_code MAC_code = fnCall; \
+    if (MAC_code != KTX_SUCCESS) { \
+      EXCEPTION(msg << " (result: " << MAC_code << ")"); \
+    } \
+  }
 
 namespace lithic3d
 {
@@ -164,7 +173,8 @@ class GpuBufferManagerImpl : public GpuBufferManager
       uint32_t layerCount, uint32_t mipLevels, VkImageAspectFlags aspectMask);
     void copyBufferToImage(GpuBuffer& buffer, GpuImage& image, uint32_t width, uint32_t height,
       VkDeviceSize bufferOffset, uint32_t layer);
-    GpuImagePtr createTexture(const Texture& texture, VkFormat format, bool genMipmaps);
+    GpuImagePtr createTextureFromRaw(const Texture& texture, VkFormat format, bool genMipmaps);
+    GpuImagePtr createTextureFromKtx(const Texture& texture);
     void generateMipmaps(VkImage image, VkFormat format, int32_t texWidth, int32_t texHeight,
       uint32_t mipLevels);
 };
@@ -598,7 +608,6 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
   return image;
 }
 
-// TODO: Generate mipmaps offline
 void GpuBufferManagerImpl::generateMipmaps(VkImage image, VkFormat format, int32_t width,
   int32_t height, uint32_t mipLevels)
 {
@@ -699,20 +708,129 @@ void GpuBufferManagerImpl::generateMipmaps(VkImage image, VkFormat format, int32
   endSingleTimeCommands(commandBuffer);
 }
 
-GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat format,
+GpuImagePtr GpuBufferManagerImpl::createTextureFromKtx(const Texture& texture)
+{
+  DBG_TRACE(m_logger);
+
+  ktxTexture2* ktxTex = nullptr;
+
+  KTX_CHECK(ktxTexture2_CreateFromMemory(texture.data.data(), texture.data.size(),
+    KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktxTex), "Failed to create KTX texture");
+
+#if defined(PLATFORM_ANDROID) || defined(PLATFORM_IOS) || defined(PLATFORM_EMBEDDED)
+  auto transcodeFormat = KTX_TTF_ASTC_4x4_RGBA;
+#else
+  auto transcodeFormat = KTX_TTF_BC7_RGBA;
+#endif
+
+  KTX_CHECK(ktxTexture2_TranscodeBasis(ktxTex, transcodeFormat, 0),
+    "Failed to transcode KTX texture");
+
+  uint32_t w = ktxTex->baseWidth;
+  uint32_t h = ktxTex->baseHeight;
+  VkFormat format = ktxTexture2_GetVkFormat(ktxTex);
+  uint32_t mipLevels = ktxTex->numLevels;
+
+  auto stagingBuffer = createStagingBuffer(ktxTex->dataSize);
+  memcpy(stagingBuffer->mappedAddress(), ktxTex->pData, ktxTex->dataSize);
+
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, VkExtent2D{ w, h });
+
+  VkImageUsageFlags usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+
+  VkImageCreateInfo imageInfo{
+    .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+    .pNext = nullptr,
+    .flags = 0,
+    .imageType = VK_IMAGE_TYPE_2D,
+    .format = format,
+    .extent = VkExtent3D{
+      .width = w,
+      .height = h,
+      .depth = 1
+    },
+    .mipLevels = mipLevels,
+    .arrayLayers = 1,
+    .samples = VK_SAMPLE_COUNT_1_BIT,
+    .tiling = VK_IMAGE_TILING_OPTIMAL,
+    .usage = usage,
+    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+    .queueFamilyIndexCount = 0,
+    .pQueueFamilyIndices = nullptr,
+    .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+  };
+
+  VmaAllocationCreateInfo allocCreateInfo = {};
+  allocCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
+  allocCreateInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+  allocCreateInfo.priority = 1.f;
+
+  VK_CHECK(vmaCreateImage(m_allocator, &imageInfo, &allocCreateInfo, &image->image,
+    &image->allocation, nullptr), "Failed to create image");
+
+  transitionImageLayout(*image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+    mipLevels, VK_IMAGE_ASPECT_COLOR_BIT);
+
+  VkCommandBuffer commandBuffer = beginSingleTimeCommands();
+
+  std::vector<VkBufferImageCopy> regions;
+  regions.reserve(mipLevels);
+
+  ktx_size_t offset = 0;
+  for (uint32_t i = 0; i < mipLevels; ++i) {
+    ktxTexture2_GetImageOffset(ktxTex, i, 0, 0, &offset);
+
+    regions.push_back({
+      .bufferOffset = offset,
+      .bufferRowLength = 0,
+      .bufferImageHeight = 0,
+      .imageSubresource = {
+        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        .mipLevel = i,
+        .baseArrayLayer = 0,
+        .layerCount = 1
+      },
+      .imageOffset = { 0, 0, 0 },
+      .imageExtent = {
+        .width = std::max(1u, w >> i),
+        .height = std::max(1u, h >> i),
+        .depth = 1
+      }
+    });
+  }
+
+  vkCmdCopyBufferToImage(commandBuffer, stagingBuffer->vkBuffer(), image->image,
+    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, regions.size(), regions.data());
+
+  endSingleTimeCommands(commandBuffer);
+
+  transitionImageLayout(*image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, mipLevels, VK_IMAGE_ASPECT_COLOR_BIT);
+
+  image->imageViews.push_back(createImageView(m_device, image->image, format,
+    VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_2D, 1, 0, mipLevels));
+
+  ktxTexture2_Destroy(ktxTex);
+
+  return image;
+}
+
+GpuImagePtr GpuBufferManagerImpl::createTextureFromRaw(const Texture& texture, VkFormat format,
   bool genMipmaps)
 {
   DBG_TRACE(m_logger);
 
-  ASSERT(texture.data.size() % 4 == 0, "Texture data size should be multiple of 4");
-
   VkDeviceSize imageSize = texture.data.size();
-  auto stagingBuffer = createStagingBuffer(imageSize);
-
-  memcpy(stagingBuffer->mappedAddress(), texture.data.data(), static_cast<size_t>(imageSize));
+  const uint8_t* textureData = texture.data.data();
 
   uint32_t w = texture.width;
   uint32_t h = texture.height;
+
+  ASSERT(texture.data.size() % 4 == 0, "Texture data size should be multiple of 4");
+
+  auto stagingBuffer = createStagingBuffer(imageSize);
+
+  memcpy(stagingBuffer->mappedAddress(), textureData, static_cast<size_t>(imageSize));
 
   auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, VkExtent2D{ w, h });
 
@@ -775,12 +893,26 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, VkFormat
 
 GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, bool genMipmaps)
 {
-  return createTexture(texture, VK_FORMAT_R8G8B8A8_SRGB, genMipmaps);
+  switch (texture.format) {
+    case TextureFormat::KTX:
+      return createTextureFromKtx(texture);
+    case TextureFormat::RGBA_RAW:
+      return createTextureFromRaw(texture, VK_FORMAT_R8G8B8A8_SRGB, genMipmaps);
+  }
+
+  return nullptr;
 }
 
 GpuImagePtr GpuBufferManagerImpl::createNormalMap(const Texture& texture, bool genMipmaps)
 {
-  return createTexture(texture, VK_FORMAT_R8G8B8A8_UNORM, genMipmaps);
+  switch (texture.format) {
+    case TextureFormat::KTX:
+      return createTextureFromKtx(texture);
+    case TextureFormat::RGBA_RAW:
+      return createTextureFromRaw(texture, VK_FORMAT_R8G8B8A8_UNORM, genMipmaps);
+  }
+
+  return nullptr;
 }
 
 GpuImagePtr GpuBufferManagerImpl::createDepthAttachment(VkExtent2D extent)

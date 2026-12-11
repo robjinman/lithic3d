@@ -33,7 +33,9 @@ class FactoryImpl : public Factory
 
     EntityId createShape(EntityId parentId, MeshPtr mesh, const Vec4f& colour) override;
     EntityId createShape(EntityId parentId, MeshPtr mesh, MaterialHandle material) override;
-    MaterialHandle createMaterialAsync(const fs::path& texturePath, bool genMipmaps) override;
+    MaterialHandle createMaterialAsync(const fs::path& texture, bool genMipmaps) override;
+    MaterialHandle createMaterialAsync(const fs::path& texture, const fs::path& normalMap,
+      bool genMipmaps) override;
     EntityId createStaticCuboid(EntityId parentId, const Vec3f& sizeInMetres,
       MaterialHandle material, float restitution, float friction) override;
     EntityId createDynamicCuboid(EntityId parentId, const Vec3f& sizeInMetres,
@@ -45,11 +47,12 @@ class FactoryImpl : public Factory
     Ecs& m_ecs;
     ModelLoader& m_modelLoader;
     RenderResourceLoader& m_renderResourceLoader;
-    MeshHandle m_cubeMesh;
+    MeshHandle m_cubeMeshNoTangents;
+    MeshHandle m_cubeMeshWithTangents;
 
     void createCuboidCommonComponents(EntityId id, EntityId parentId, const Vec3f& size,
       MaterialHandle material);
-    void createCubeMesh();
+    void createCubeMesh(bool withTangents);
 };
 
 FactoryImpl::FactoryImpl(Ecs& ecs, ModelLoader& modelLoader,
@@ -58,23 +61,31 @@ FactoryImpl::FactoryImpl(Ecs& ecs, ModelLoader& modelLoader,
   , m_modelLoader(modelLoader)
   , m_renderResourceLoader(renderResourceLoader)
 {
-  createCubeMesh();
+  createCubeMesh(true);
+  createCubeMesh(false);
 }
 
-void FactoryImpl::createCubeMesh()
+void FactoryImpl::createCubeMesh(bool withTangents)
 {
   auto mesh = render::cuboid({ 1.f, 1.f, 1.f }, { 1.f, 1.f });
   mesh->featureSet = MeshFeatureSet{
     .vertexLayout = {
       BufferUsage::AttrPosition,
       BufferUsage::AttrNormal,
-      BufferUsage::AttrTexCoord
+      BufferUsage::AttrTexCoord,
+      withTangents ? BufferUsage::AttrTangent : BufferUsage::None
     },
-    .flags{ bitflag(MeshFeatures::CastsShadow) | bitflag(MeshFeatures::IsInstanced) } // TODO
+    .flags{ bitflag(MeshFeatures::CastsShadow) | bitflag(MeshFeatures::IsInstanced) }
   };
+  mesh->featureSet.flags.set(MeshFeatures::HasTangents, withTangents);
   mesh->maxInstances = 2000; // TODO
 
-  m_cubeMesh = m_renderResourceLoader.loadMeshAsync(std::move(mesh)).wait();
+  if (withTangents) {
+    render::computeMeshTangents(*mesh);
+  }
+
+  auto& handle = withTangents ? m_cubeMeshWithTangents : m_cubeMeshNoTangents;
+  handle = m_renderResourceLoader.loadMeshAsync(std::move(mesh)).wait();
 }
 
 // TODO: Move this
@@ -147,8 +158,7 @@ EntityId FactoryImpl::createShape(EntityId parentId, MeshPtr mesh, const Vec4f& 
   return createShape(parentId, std::move(mesh), materialHandle);
 }
 
-MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texturePath,
-  bool genMipmaps)
+MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texture, bool genMipmaps)
 {
   auto material = std::make_unique<Material>();
   material->featureSet = MaterialFeatureSet{
@@ -156,7 +166,22 @@ MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texturePath,
       bitflag(MaterialFeatures::HasTexture)
     }
   };
-  material->textures = { m_renderResourceLoader.loadTextureAsync(texturePath, genMipmaps) };
+  material->textures = { m_renderResourceLoader.loadTextureAsync(texture, genMipmaps) };
+
+  return m_renderResourceLoader.loadMaterialAsync(std::move(material));
+}
+
+MaterialHandle FactoryImpl::createMaterialAsync(const fs::path& texture, const fs::path& normalMap,
+  bool genMipmaps)
+{
+  auto material = std::make_unique<Material>();
+  material->featureSet = MaterialFeatureSet{
+    .flags{
+      bitflag(MaterialFeatures::HasTexture) | bitflag(MaterialFeatures::HasNormalMap)
+    }
+  };
+  material->textures = { m_renderResourceLoader.loadTextureAsync(texture, genMipmaps) };
+  material->normalMaps = { m_renderResourceLoader.loadTextureAsync(normalMap, genMipmaps) };
 
   return m_renderResourceLoader.loadMaterialAsync(std::move(material));
 }
@@ -177,10 +202,12 @@ void FactoryImpl::createCuboidCommonComponents(EntityId id, EntityId parentId,
 
   sysSpatial.addEntity(id, spatial);
 
+  bool hasNormalMap = material.features.flags.test(MaterialFeatures::HasNormalMap);
+
   auto model = std::make_unique<Model>();
   model->submodels.push_back(
     std::unique_ptr<Submodel>(new Submodel{
-      .lods = { m_cubeMesh },
+      .lods = { hasNormalMap ? m_cubeMeshWithTangents : m_cubeMeshNoTangents },
       .material = material.wait(),
       .skin = nullptr,
       .jointTransforms{}

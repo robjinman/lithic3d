@@ -79,9 +79,10 @@ set(ENGINE_LIB_TARGET "${ENGINE_LIB_TARGET}" PARENT_SCOPE)
 find_package(tinyxml2 REQUIRED)
 find_package(Stb REQUIRED)
 find_package(OpenAL CONFIG REQUIRED)
-find_package(fmt REQUIRED)  # For OpenAL
+#find_package(fmt REQUIRED)  # For OpenAL
 find_package(Ogg REQUIRED)
 find_package(unofficial-theora REQUIRED)
+find_package(Ktx REQUIRED)
 
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/src/version_in.hpp"
@@ -102,6 +103,9 @@ if(PLATFORM_LINUX)
   find_package(VulkanMemoryAllocator CONFIG REQUIRED)
   find_package(OpenSSL REQUIRED)
   set(COMPILE_FLAGS -Wextra -Wall -DDRM -DPLATFORM_LINUX)
+  if(CROSS_COMPILE)
+    list(APPEND COMPILE_FLAGS -DPLATFORM_EMBEDDED)
+  endif()
   set(DEBUG_COMPILE_FLAGS ${COMPILE_FLAGS} -g)  # -D_GLIBCXX_DEBUG
   set(RELEASE_COMPILE_FLAGS ${COMPILE_FLAGS} -O3 -ffast-math)
   if (CPU_PROFILE)
@@ -113,7 +117,7 @@ if(PLATFORM_LINUX)
     GPUOpen::VulkanMemoryAllocator
     OpenSSL::SSL
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
   )
 elseif(PLATFORM_ANDROID)
   find_package(Vulkan REQUIRED)
@@ -137,7 +141,7 @@ elseif(PLATFORM_ANDROID)
     Vulkan::Vulkan
     GPUOpen::VulkanMemoryAllocator
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
   )
   include("${GAME_PROJECT_DIRECTORY}/game.cmake")
   add_subdirectory("${GAME_PROJECT_DIRECTORY}" "game")
@@ -170,7 +174,7 @@ elseif(PLATFORM_WINDOWS)
     GPUOpen::VulkanMemoryAllocator
     OpenSSL::SSL
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
     winmm
   )
 elseif(PLATFORM_OSX)
@@ -186,7 +190,7 @@ elseif(PLATFORM_OSX)
     GPUOpen::VulkanMemoryAllocator
     OpenSSL::SSL
     OpenAL::OpenAL
-    fmt::fmt
+    #fmt::fmt
   )
 elseif(PLATFORM_IOS)
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../platform/ios/cmake")
@@ -202,7 +206,7 @@ elseif(PLATFORM_IOS)
   )
 
   if(NOT DEFINED IOS_SIMULATOR)
-    target_link_libraries(${ENGINE_LIB_TARGET} PUBLIC OpenAL::OpenAL fmt::fmt)
+    target_link_libraries(${ENGINE_LIB_TARGET} PUBLIC OpenAL::OpenAL)# fmt::fmt)
   endif()
 endif()
 
@@ -225,6 +229,7 @@ target_link_libraries(${ENGINE_LIB_TARGET} PUBLIC
   tinyxml2::tinyxml2
   Ogg::ogg
   unofficial::theora::theora
+  KTX::ktx
 )
 
 target_compile_options(${ENGINE_LIB_TARGET} PUBLIC "$<$<CONFIG:DEBUG>:${DEBUG_COMPILE_FLAGS}>")

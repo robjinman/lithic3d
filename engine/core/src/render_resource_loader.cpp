@@ -126,8 +126,10 @@ ResourceHandle RenderResourceLoaderImpl::loadTextureAsync(const fs::path& path, 
   auto loaderFn = [this, path, directory, genMipmaps, isNormalMap](ResourceId id) {
     DBG_TRACE(m_logger);
 
+    bool isPng = path.extension() == ".png";
+
     auto data = (directory ? directory : m_paths.texturesDir)->readFile(path);
-    auto texture = render::loadRgbaTexture(data);
+    auto texture = isPng ? render::loadRgbaPngTexture(data) : render::loadRgbaKtxTexture(data);
 
     if (isNormalMap) {
       m_renderer.addNormalMap(id, std::move(texture), genMipmaps);
@@ -169,7 +171,8 @@ ResourceHandle RenderResourceLoaderImpl::loadCubeMapAsync(
 
     for (size_t i = 0; i < 6; ++i) {
       auto data = m_paths.texturesDir->readFile(paths[i]);
-      textures[i] = render::loadRgbaTexture(data);
+      bool isPng = paths[i].extension() == ".png";
+      textures[i] = isPng ? render::loadRgbaPngTexture(data) : render::loadRgbaKtxTexture(data);
     }
 
     m_renderer.addCubeMap(id, std::move(textures));

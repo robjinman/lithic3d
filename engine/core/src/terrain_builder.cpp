@@ -502,7 +502,7 @@ void TerrainBuilderImpl::constructTerrainPieceAsync(TerrainPiece& piece) const
   const auto cellPath = fs::path{m_worldName} / cellName(piece.cellX, piece.cellY);
 
   auto heightMapTextureData = m_paths.worldsDir->readFile(cellPath / piece.heightMapFile);
-  auto heightMapTexture = render::loadGreyscaleTexture(heightMapTextureData);
+  auto heightMapTexture = render::loadGreyscalePngTexture(heightMapTextureData);
 
   int heightMapW = heightMapTexture->width;
   int heightMapD = heightMapTexture->height;
