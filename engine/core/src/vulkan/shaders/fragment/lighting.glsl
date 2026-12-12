@@ -95,7 +95,7 @@ vec3 computePointLight(vec3 worldPos, vec3 normal, int i)
 
 vec3 computeLight(vec3 worldPos, vec3 normal, bool receiveShadow)
 {
-  vec3 light = computeDirectionalLight(worldPos, normal, false);// receiveShadow);
+  vec3 light = computeDirectionalLight(worldPos, normal, receiveShadow);
 
   for (int i = 0; i < lighting.numPointLights; ++i) {
     light += computePointLight(worldPos, normal, i);

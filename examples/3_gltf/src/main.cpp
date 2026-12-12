@@ -136,6 +136,16 @@ EntityId Demo::constructCaption()
 void Demo::onKeyDown(KeyboardKey key)
 {
   m_inputState.keysPressed.insert(key);
+
+  switch (key) {
+    case KeyboardKey::I: {
+      std::stringstream stream;
+      m_engine.renderer().dbg_printMemUsageInfo(stream);
+      m_engine.logger().info(stream.str());
+      break;
+    }
+    default: break;
+  }
 }
 
 void Demo::onKeyUp(KeyboardKey key)

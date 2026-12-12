@@ -47,8 +47,6 @@ void main()
   vec3 tangentSpaceNormal = normalize(texture(normalMapSampler[0], inTexCoord).rgb * 2.0 - 1.0);
   mat3 tbn = mat3(inTangent, inBitangent, inNormal);
   vec3 normal = normalize(tbn * tangentSpaceNormal);
-
-  outColour = vec4(inTangent, 1.0); return;
 #else
   vec3 normal = normalize(inNormal);
 #endif

@@ -15,7 +15,7 @@
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"Plane.007",
+			"name":"Plane.004",
 			"rotation":[
 				0.017516041174530983,
 				0.009740285575389862,
@@ -76,7 +76,7 @@
 	],
 	"meshes":[
 		{
-			"name":"Plane.008",
+			"name":"Plane.012",
 			"primitives":[
 				{
 					"attributes":{
@@ -138,32 +138,32 @@
 		{
 			"mimeType":"image/png",
 			"name":"branch_normal_256x256",
-			"uri":"branch_normal_256x256.png"
+			"uri":"branch_normal_256x256.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"branch_colour_256x256",
-			"uri":"branch_colour_256x256.png"
+			"uri":"branch_colour_256x256.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"pale_wood_0_normal_256x256",
-			"uri":"pale_wood_0_normal_256x256.png"
+			"uri":"pale_wood_0_normal_256x256.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"pale_wood_0_colour_256x256",
-			"uri":"pale_wood_0_colour_256x256.png"
+			"uri":"pale_wood_0_colour_256x256.ktx2"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"tree_bark_1_normal_256x256",
-			"uri":"tree_bark_1_normal_256x256.png"
+			"uri":"tree_bark_1_normal_256x256.ktx2"
 		},
 		{
 			"mimeType":"image/jpeg",
 			"name":"tree_bark_1_colour_256x256",
-			"uri":"tree_bark_1_colour_256x256.png"
+			"uri":"tree_bark_1_colour_256x256.ktx2"
 		}
 	],
 	"accessors":[
@@ -238,7 +238,7 @@
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":444,
+			"count":519,
 			"max":[
 				0.6709325313568115,
 				5.2122979164123535,
@@ -254,13 +254,13 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":444,
+			"count":519,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":10,
 			"componentType":5126,
-			"count":444,
+			"count":519,
 			"type":"VEC2"
 		},
 		{
@@ -321,26 +321,26 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":5328,
+			"byteLength":6228,
 			"byteOffset":23296,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5328,
-			"byteOffset":28624,
+			"byteLength":6228,
+			"byteOffset":29524,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3552,
-			"byteOffset":33952,
+			"byteLength":4152,
+			"byteOffset":35752,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2646,
-			"byteOffset":37504,
+			"byteOffset":39904,
 			"target":34963
 		}
 	],
@@ -352,7 +352,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":40152,
+			"byteLength":42552,
 			"uri":"malk_tree.bin"
 		}
 	]
