@@ -55,10 +55,11 @@ EntityId Demo::constructLight()
   auto id = m_engine.ecs().idGen().getNewEntityId();
   m_engine.ecs().componentStore().allocate<DSpatial, DDirectionalLight>(id);
 
-  auto pos = metresToWorldUnits(Vec3f{ 0.5f, 0.5f, 0.2f });
+  auto pos = metresToWorldUnits(Vec3f{ 0.5f, 20.5f, 5.f });
+  Vec3f ori{ degreesToRadians(-30.f), 0.f, 0.f };
 
   DSpatial spatial{
-    .transform = translationMatrix4x4(pos),
+    .transform = createTransform(pos, ori),
     .parent = m_engine.ecs().system<SysSpatial>().root(),
     .enabled = true,
     .aabb{}
@@ -157,7 +158,8 @@ void Demo::rotateModel()
 {
   float a = (2 * PIf / 360.f) * (m_engine.currentTick() % 360);
   float b = 0.f;//(2 * PIf / 720.f) * (m_engine.currentTick() % 720);
-  auto m = createTransform(metresToWorldUnits(Vec3f({ 0.f, -1.f, -m_distance })), { b, a, 0.f });
+
+  auto m = createTransform(metresToWorldUnits(Vec3f({ 0.f, -2.f, -m_distance })), { b, a, 0.f });
 
   m_engine.ecs().system<SysSpatial>().setLocalTransform(m_model, m);
 }
