@@ -6,6 +6,7 @@
 #include <stb_image.h>
 #include <fstream>
 #include <set>
+#include <iostream> // TODO
 
 namespace lithic3d
 {
@@ -297,6 +298,14 @@ void computeMeshTangents(Mesh& mesh)
     tangents[aIdx] += T;
     tangents[bIdx] += T;
     tangents[cIdx] += T;
+
+    if (std::isnan(tangents[aIdx][0])) {
+      std::cout << "WTF\n";
+    }
+  }
+
+  for (auto& t : tangents) {
+    std::cout << t << "\n";
   }
 
   mesh.attributeBuffers.push_back(Buffer{AlignedBytes{tangents}, BufferUsage::AttrTangent});
