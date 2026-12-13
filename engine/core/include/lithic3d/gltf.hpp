@@ -73,8 +73,8 @@ struct MaterialDesc
   std::string baseColourTexture;
   std::string normalMap;
   Vec4f baseColourFactor = { 1, 1, 1, 1 };
-  float metallicFactor = 0.f;
-  float roughnessFactor = 0.f;
+  //float metallicFactor = 0.f;
+  float roughnessFactor = 0.5f;
   bool isDoubleSided = false;
   AlphaMode alphaMode = AlphaMode::Opaque;
 };

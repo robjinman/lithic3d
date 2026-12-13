@@ -30,7 +30,7 @@ void main()
   vec3 normal = normalize(inNormal);
 
 #ifdef FEATURE_LIGHTING
-  vec3 light = computeLight(inWorldPos, normal, false);
+  vec3 light = computeLight(inWorldPos, normal, material.specular, false);
 #else
   vec3 light = vec3(1, 1, 1);
 #endif

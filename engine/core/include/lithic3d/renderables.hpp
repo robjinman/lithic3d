@@ -263,7 +263,7 @@ struct Material
   std::vector<ResourceHandle> textures;
   std::vector<ResourceHandle> normalMaps;
   ResourceHandle cubeMap;
-  float metallicFactor = 0.f;
+  //float metallicFactor = 0.f;
   float roughnessFactor = 0.f;
 };
 

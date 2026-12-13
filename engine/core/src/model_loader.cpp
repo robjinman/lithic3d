@@ -329,6 +329,8 @@ MaterialHandle ModelLoaderImpl::loadMaterialAsync(const gltf::MaterialDesc& desc
   auto material = std::make_unique<render::Material>();
   material->name = desc.name;
   material->colour = desc.baseColourFactor;
+  material->roughnessFactor = desc.roughnessFactor;
+  //material->metallicFactor = desc.metallicFactor;
   material->featureSet = createMaterialFeatureSet(desc);
 
   if (!desc.baseColourTexture.empty()) {

@@ -52,7 +52,7 @@ struct LightingUbo
 struct MaterialUbo
 {
   Vec4f colour;
-  // TODO: PBR properties
+  float specular;
 };
 
 struct JointTransformsUbo

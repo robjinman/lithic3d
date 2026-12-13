@@ -151,9 +151,14 @@ MaterialDesc extractMaterial(const nlohmann::json& root, unsigned long materialI
     materialDesc.normalMap = normalImage.at("uri").get<std::string>();
   }
 
-  // TODO: Don't assume these are present
   //materialDesc.metallicFactor = pbr.at("metallicFactor").get<float>();
-  //materialDesc.roughnessFactor = pbr.at("roughnessFactor").get<float>();
+  auto iRoughnessFactor = pbr.find("roughnessFactor");
+  if (iRoughnessFactor != pbr.end()) {
+    materialDesc.roughnessFactor = pbr.at("roughnessFactor").get<float>();
+  }
+  else {
+    // TODO: Log warning
+  }
 
   return materialDesc;
 }

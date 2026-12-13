@@ -42,7 +42,7 @@ float sampleShadowMap(int cascade, vec2 uv, float lightSpacePosZ)
   return float(shadow) / (W * W);
 }
 
-vec3 computeDirectionalLight(vec3 worldPos, vec3 normal, bool receiveShadow)
+vec3 computeDirectionalLight(vec3 worldPos, vec3 normal, float materialSpecular, bool receiveShadow)
 {
   float shadow = 0.0;
 
@@ -73,13 +73,14 @@ vec3 computeDirectionalLight(vec3 worldPos, vec3 normal, bool receiveShadow)
   float diffuse = max(dot(normal, lightDir), 0.0);
   vec3 viewDir = normalize(lighting.viewPos - worldPos);
   vec3 reflectDir = reflect(-lightDir, normal);
-  float specular = lighting.directionalLight.specular * pow(max(dot(viewDir, reflectDir), 0.0), 32);
+  float specular = lighting.directionalLight.specular
+    * pow(max(dot(viewDir, reflectDir), 0.0), materialSpecular);
   intensity += (1.0 - shadow) * (diffuse + specular);
 
   return intensity * lighting.directionalLight.colour;
 }
 
-vec3 computePointLight(vec3 worldPos, vec3 normal, int i)
+vec3 computePointLight(vec3 worldPos, vec3 normal, float materialSpecular, int i)
 {
   float intensity = lighting.pointLights[i].ambient;
 
@@ -87,18 +88,19 @@ vec3 computePointLight(vec3 worldPos, vec3 normal, int i)
   float diffuse = max(dot(normal, lightDir), 0.0);
   vec3 viewDir = normalize(lighting.viewPos - worldPos);
   vec3 reflectDir = reflect(-lightDir, normal);
-  float specular = lighting.pointLights[i].specular * pow(max(dot(viewDir, reflectDir), 0.0), 32);
+  float specular = lighting.pointLights[i].specular
+    * pow(max(dot(viewDir, reflectDir), 0.0), materialSpecular);
   intensity += diffuse + specular;
 
   return intensity * lighting.pointLights[i].colour;
 }
 
-vec3 computeLight(vec3 worldPos, vec3 normal, bool receiveShadow)
+vec3 computeLight(vec3 worldPos, vec3 normal, float materialSpecular, bool receiveShadow)
 {
-  vec3 light = computeDirectionalLight(worldPos, normal, receiveShadow);
+  vec3 light = computeDirectionalLight(worldPos, normal, materialSpecular, receiveShadow);
 
   for (int i = 0; i < lighting.numPointLights; ++i) {
-    light += computePointLight(worldPos, normal, i);
+    light += computePointLight(worldPos, normal, materialSpecular, i);
   }
 
   return light;

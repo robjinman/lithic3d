@@ -87,6 +87,10 @@ EntityId Demo::constructModel()
 
   DSpatial spatial{};
   spatial.parent = sysSpatial.root();
+  spatial.aabb = {
+    .min{ -2.f, -1.f, -2.f },
+    .max{ 2.f, 5.f, 2.f }
+  };
 
   sysSpatial.addEntity(id, spatial);
 
@@ -188,8 +192,8 @@ GameConfig getGameConfig()
     .appDisplayName = "Lithic3D Demo - GLTF",
     .appShortName = "gltf",
     .vendorShortName = "freeholdapps",
-    .windowW = 640,
-    .windowH = 480,
+    .windowW = 800,
+    .windowH = 600,
     .fullscreenResolutionW = 1920,
     .fullscreenResolutionH = 1080,
     .aspectRatio = 64.f / 48.f,

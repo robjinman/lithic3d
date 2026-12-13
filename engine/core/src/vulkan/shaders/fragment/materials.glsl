@@ -1,7 +1,7 @@
 layout(std140, set = DESCRIPTOR_SET_MATERIAL, binding = 0) uniform MaterialUbo
 {
   vec4 colour;
-  // TODO: PBR values
+  float specular;
 } material;
 
 // TODO: Dynamic size array

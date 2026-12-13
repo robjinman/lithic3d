@@ -30,6 +30,11 @@ std::array<T, N> fillArray(const std::function<T()>& fn)
   return arr;
 }
 
+float roughnessToSpecular(float roughness)
+{
+  return (1.f - roughness) * 99.f + 1.f;
+}
+
 struct MeshData
 {
   MeshPtr mesh = nullptr;
@@ -712,8 +717,8 @@ void RenderResourcesImpl::addMaterial(ResourceId id, MaterialPtr material)
 
   // TODO: Use staging buffer instead of host mapping
   MaterialUbo ubo{
-    .colour = material->colour
-    // TODO: PBR properties
+    .colour = material->colour,
+    .specular = roughnessToSpecular(material->roughnessFactor)
   };
 
   m_bufferManager.writeToBuffer(*materialData->ubo, reinterpret_cast<const char*>(&ubo),
