@@ -15,7 +15,7 @@
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"Plane.004",
+			"name":"Plane.006",
 			"rotation":[
 				0.017516041174530983,
 				0.009740285575389862,
@@ -76,7 +76,7 @@
 	],
 	"meshes":[
 		{
-			"name":"Plane.012",
+			"name":"Plane.005",
 			"primitives":[
 				{
 					"attributes":{
@@ -161,7 +161,7 @@
 			"uri":"tree_bark_1_normal_256x256.ktx2"
 		},
 		{
-			"mimeType":"image/jpeg",
+			"mimeType":"image/png",
 			"name":"tree_bark_1_colour_256x256",
 			"uri":"tree_bark_1_colour_256x256.ktx2"
 		}

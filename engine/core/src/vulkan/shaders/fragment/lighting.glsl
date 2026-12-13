@@ -97,6 +97,10 @@ vec3 computePointLight(vec3 worldPos, vec3 normal, float materialSpecular, int i
 
 vec3 computeLight(vec3 worldPos, vec3 normal, float materialSpecular, bool receiveShadow)
 {
+  if (!gl_FrontFacing) {
+    normal.z = -normal.z;
+  }
+
   vec3 light = computeDirectionalLight(worldPos, normal, materialSpecular, receiveShadow);
 
   for (int i = 0; i < lighting.numPointLights; ++i) {
