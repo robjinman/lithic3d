@@ -88,14 +88,14 @@ EntityId Demo::constructModel()
   DSpatial spatial{};
   spatial.parent = sysSpatial.root();
   spatial.aabb = {
-    .min{ -2.f, -1.f, -2.f },
-    .max{ 2.f, 5.f, 2.f }
+    .min{ -10.f, -10.f, -10.f },
+    .max{ 10.f, 10.f, 10.f }
   };
 
   sysSpatial.addEntity(id, spatial);
 
   auto render = std::make_unique<DModel>();
-  render->model = m_engine.modelLoader().loadModelAsync("malk_tree.gltf", 0).wait();
+  render->model = m_engine.modelLoader().loadModelAsync("monkey.gltf", 0).wait();
 
   sysRender3d.addEntity(id, std::move(render));
 
@@ -163,7 +163,7 @@ void Demo::rotateModel()
   float a = (2 * PIf / 360.f) * (m_engine.currentTick() % 360);
   float b = 0.f;//(2 * PIf / 720.f) * (m_engine.currentTick() % 720);
 
-  auto m = createTransform(metresToWorldUnits(Vec3f({ 0.f, -2.f, -m_distance })), { b, a, 0.f });
+  auto m = createTransform(metresToWorldUnits(Vec3f({ 0.f, -0.5f, -m_distance })), { b, a, 0.f });
 
   m_engine.ecs().system<SysSpatial>().setLocalTransform(m_model, m);
 }
