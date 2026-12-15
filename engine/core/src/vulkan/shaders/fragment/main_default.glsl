@@ -63,10 +63,10 @@ void main()
   vec4 texel = material.colour;
 #endif
 
-//  if (texel.a < 0.5) {
-//    discard;
-//  }
-//  else {
-  outColour = applyFog(constants.colour * vec4(light, 1) * texel, -inViewPos.z);
-//  }
+  if (texel.a < 0.2) {
+    discard;
+  }
+  else {
+    outColour = applyFog(constants.colour * vec4(light, 1) * texel, -inViewPos.z);
+  }
 }

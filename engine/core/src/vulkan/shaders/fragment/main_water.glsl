@@ -41,10 +41,5 @@ void main()
   float shimmerMag = shimmerMin + (shimmerMax - shimmerMin) * shimmerNorm;
   vec4 shimmer = vec4(shimmerMag, shimmerMag, shimmerMag, 1);
 
-//  if (texel.a < 0.5) {
-//    discard;
-//  }
-//  else {
   outColour = applyFog(vec4(light, 1) * material.colour * shimmer, -inViewPos.z);
-//  }
 }
