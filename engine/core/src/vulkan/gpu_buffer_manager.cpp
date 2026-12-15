@@ -175,6 +175,8 @@ class GpuBufferManagerImpl : public GpuBufferManager
       VkDeviceSize bufferOffset, uint32_t layer);
     GpuImagePtr createTextureFromRaw(const Texture& texture, VkFormat format, bool genMipmaps);
     GpuImagePtr createTextureFromKtx(const Texture& texture);
+    GpuImagePtr createCubeMapFromRaw(const std::array<TexturePtr, 6>& textures);
+    GpuImagePtr createCubeMapFromKtx(const std::array<TexturePtr, 6>& textures);
     void generateMipmaps(VkImage image, VkFormat format, int32_t texWidth, int32_t texHeight,
       uint32_t mipLevels);
 };
@@ -541,6 +543,22 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
 {
   DBG_TRACE(m_logger);
 
+  switch (textures[0]->format) {
+    case TextureFormat::RGBA_RAW: {
+      return createCubeMapFromRaw(textures);
+    }
+    case TextureFormat::KTX: {
+      return createCubeMapFromKtx(textures);
+    }
+  }
+
+  return nullptr;
+}
+
+GpuImagePtr GpuBufferManagerImpl::createCubeMapFromRaw(const std::array<TexturePtr, 6>& textures)
+{
+  DBG_TRACE(m_logger);
+
   VkDeviceSize imageSize = textures[0]->data.size();
   VkDeviceSize cubeMapSize = imageSize * 6;
 
@@ -603,6 +621,99 @@ GpuImagePtr GpuBufferManagerImpl::createCubeMap(const std::array<TexturePtr, 6>&
     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 6, 1, VK_IMAGE_ASPECT_COLOR_BIT);
 
   image->imageViews.push_back(createImageView(m_device, image->image, VK_FORMAT_R8G8B8A8_SRGB,
+    VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 6, 0, 1));
+
+  return image;
+}
+
+GpuImagePtr GpuBufferManagerImpl::createCubeMapFromKtx(const std::array<TexturePtr, 6>& textures)
+{
+  DBG_TRACE(m_logger);
+
+  std::array<ktxTexture2*, 6> ktxTextures;
+  VkDeviceSize cubeMapSize = 0;
+
+  uint32_t width = 0;
+  uint32_t height = 0;
+
+  for (size_t i = 0; i < 6; ++i) {
+    auto& texture = textures[i];
+    auto& ktxTexture = ktxTextures[i];
+
+    KTX_CHECK(ktxTexture2_CreateFromMemory(texture->data.data(), texture->data.size(),
+      KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktxTexture), "Failed to create KTX texture");
+
+  #if defined(PLATFORM_ANDROID) || defined(PLATFORM_IOS) || defined(PLATFORM_EMBEDDED)
+    auto transcodeFormat = KTX_TTF_ASTC_4x4_RGBA;
+  #else
+    auto transcodeFormat = KTX_TTF_BC7_RGBA;
+  #endif
+
+    KTX_CHECK(ktxTexture2_TranscodeBasis(ktxTexture, transcodeFormat, 0),
+      "Failed to transcode KTX texture");
+
+    width = ktxTexture->baseWidth;
+    height = ktxTexture->baseHeight;
+
+    cubeMapSize += ktxTexture->dataSize;
+  }
+
+  auto stagingBuffer = createStagingBuffer(cubeMapSize);
+
+  ktx_size_t offset = 0;
+  for (size_t i = 0; i < 6; ++i) {
+    auto ktxTexture = ktxTextures[i];
+    memcpy(stagingBuffer->mappedAddress() + offset, ktxTexture->pData, ktxTexture->dataSize);
+    offset += ktxTexture->dataSize;
+  }
+
+  VkFormat format = ktxTexture2_GetVkFormat(ktxTextures[0]);
+
+  auto image = std::make_unique<GpuImageImpl>(m_allocator, m_device, VkExtent2D{ width, height });
+
+  VkImageCreateInfo imageInfo{
+    .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+    .pNext = nullptr,
+    .flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT,
+    .imageType = VK_IMAGE_TYPE_2D,
+    .format = format,
+    .extent = VkExtent3D{
+      .width = width,
+      .height = height,
+      .depth = 1
+    },
+    .mipLevels = 1,
+    .arrayLayers = 6,
+    .samples = VK_SAMPLE_COUNT_1_BIT,
+    .tiling = VK_IMAGE_TILING_OPTIMAL,
+    .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+    .queueFamilyIndexCount = 0,
+    .pQueueFamilyIndices = nullptr,
+    .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+  };
+
+  VmaAllocationCreateInfo allocCreateInfo = {};
+  allocCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
+  allocCreateInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+  allocCreateInfo.priority = 1.0f;
+
+  VK_CHECK(vmaCreateImage(m_allocator, &imageInfo, &allocCreateInfo, &image->image,
+    &image->allocation, nullptr), "Failed to create image");
+
+  transitionImageLayout(*image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 6,
+    1, VK_IMAGE_ASPECT_COLOR_BIT);
+
+  offset = 0;
+  for (uint32_t i = 0; i < 6; ++i) {
+    copyBufferToImage(*stagingBuffer, *image, width, height, offset, i);
+    offset += ktxTextures[i]->dataSize;
+  }
+
+  transitionImageLayout(*image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 6, 1, VK_IMAGE_ASPECT_COLOR_BIT);
+
+  image->imageViews.push_back(createImageView(m_device, image->image, format,
     VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 6, 0, 1));
 
   return image;
@@ -710,8 +821,6 @@ void GpuBufferManagerImpl::generateMipmaps(VkImage image, VkFormat format, int32
 
 GpuImagePtr GpuBufferManagerImpl::createTextureFromKtx(const Texture& texture)
 {
-  DBG_TRACE(m_logger);
-
   ktxTexture2* ktxTex = nullptr;
 
   KTX_CHECK(ktxTexture2_CreateFromMemory(texture.data.data(), texture.data.size(),
@@ -818,8 +927,6 @@ GpuImagePtr GpuBufferManagerImpl::createTextureFromKtx(const Texture& texture)
 GpuImagePtr GpuBufferManagerImpl::createTextureFromRaw(const Texture& texture, VkFormat format,
   bool genMipmaps)
 {
-  DBG_TRACE(m_logger);
-
   VkDeviceSize imageSize = texture.data.size();
   const uint8_t* textureData = texture.data.data();
 
@@ -893,6 +1000,8 @@ GpuImagePtr GpuBufferManagerImpl::createTextureFromRaw(const Texture& texture, V
 
 GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, bool genMipmaps)
 {
+  DBG_TRACE(m_logger);
+
   switch (texture.format) {
     case TextureFormat::KTX:
       return createTextureFromKtx(texture);
@@ -905,6 +1014,8 @@ GpuImagePtr GpuBufferManagerImpl::createTexture(const Texture& texture, bool gen
 
 GpuImagePtr GpuBufferManagerImpl::createNormalMap(const Texture& texture, bool genMipmaps)
 {
+  DBG_TRACE(m_logger);
+
   switch (texture.format) {
     case TextureFormat::KTX:
       return createTextureFromKtx(texture);
