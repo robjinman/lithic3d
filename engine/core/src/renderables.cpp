@@ -77,7 +77,17 @@ TexturePtr loadGreyscalePngTexture(const std::vector<char>& data)
   return loadTexture(data, STBI_grey);
 }
 
+// TODO: Remove duplication
 const Buffer& getBuffer(const std::vector<Buffer>& buffers, BufferUsage usage)
+{
+  auto i = std::find_if(buffers.begin(), buffers.end(), [usage](const Buffer& buffer) {
+    return buffer.usage == usage;
+  });
+  DBG_ASSERT(i != buffers.end(), "Mesh does not contain buffer of that type");
+  return *i;
+}
+
+Buffer& getBuffer(std::vector<Buffer>& buffers, BufferUsage usage)
 {
   auto i = std::find_if(buffers.begin(), buffers.end(), [usage](const Buffer& buffer) {
     return buffer.usage == usage;

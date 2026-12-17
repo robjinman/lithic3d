@@ -46,10 +46,24 @@ vec4 computeTexelFromSplats()
   return vec4(texel.xyz, 1);
 }
 
+vec3 computeNormalFromSplats()
+{
+  vec4 splat = texture(splatMapSampler, inTexCoord);
+  vec2 worldPos = inWorldPos.xz;
+  float splatSize = 4.0 * WORLD_UNITS_PER_METRE;
+
+  vec4 v = splat[0] * texture(normalMapSampler[0], worldPos / splatSize)
+    + splat[1] * texture(normalMapSampler[1], worldPos / splatSize)
+    + splat[2] * texture(normalMapSampler[2], worldPos / splatSize)
+    + (1.0 - splat[3]) * texture(normalMapSampler[3], worldPos / splatSize);
+
+  return normalize(v.xyz * 2.0 - 1.0);
+}
+
 void main()
 {
 #ifdef FEATURE_NORMAL_MAPPING
-  vec3 tangentSpaceNormal = normalize(texture(normalMapSampler[0], inTexCoord).rgb * 2.0 - 1.0);
+  vec3 tangentSpaceNormal = computeNormalFromSplats();
   mat3 tbn = mat3(inTangent, inBitangent, inNormal);
   vec3 normal = normalize(tbn * tangentSpaceNormal);
 #else

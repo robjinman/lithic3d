@@ -291,9 +291,13 @@ MeshPtr TerrainBuilderImpl::constructLandMesh(const Texture& heightMap, const Re
     .vertexLayout = {
       BufferUsage::AttrPosition,
       BufferUsage::AttrNormal,
-      BufferUsage::AttrTexCoord
+      BufferUsage::AttrTexCoord,
+      BufferUsage::AttrTangent
     },
-    .flags = bitflag(render::MeshFeatures::IsTerrain) | bitflag(render::MeshFeatures::CastsShadow)
+    .flags =
+      bitflag(render::MeshFeatures::IsTerrain) |
+      bitflag(render::MeshFeatures::CastsShadow) |
+      bitflag(render::MeshFeatures::HasTangents)
   };
 
   auto calcHeight = [inverted](uint32_t pixelValue) {
@@ -433,6 +437,8 @@ MeshPtr TerrainBuilderImpl::constructLandMesh(const Texture& heightMap, const Re
 
   outMaxHeight = maxHeight;
 
+  computeMeshTangents(*mesh);
+
   return mesh;
 }
 
@@ -521,18 +527,23 @@ void TerrainBuilderImpl::constructTerrainPieceAsync(TerrainPiece& piece) const
   }
 
   render::MaterialFeatureSet materialFeatures{
-    .flags = bitflag(render::MaterialFeatures::HasTexture)
+    .flags =
+      bitflag(render::MaterialFeatures::HasTexture) |
+      bitflag(render::MaterialFeatures::HasNormalMap)
   };
 
   auto material = std::make_unique<render::Material>();
   material->featureSet = materialFeatures;
+  material->roughnessFactor = 0.99; // TODO: We need separate roughness for each material
   material->splatMap = m_renderResourceLoader.loadTextureAsync(cellPath / piece.splatMapFile, true,
     m_paths.worldsDir);
 
-  int i = 0;
-  for (auto& filePath : piece.splatTextures) {
-    ASSERT(i < 4, "Too many splat textures");
-    material->textures.push_back(m_renderResourceLoader.loadTextureAsync(filePath, true));
+  for (uint32_t i = 0; i < 4; ++i) {
+    auto& texture = piece.splatTextures[i];
+    auto& normalMap = piece.splatNormalMaps[i];
+
+    material->textures.push_back(m_renderResourceLoader.loadTextureAsync(texture, true));
+    material->normalMaps.push_back(m_renderResourceLoader.loadTextureAsync(normalMap, true));
   }
 
   auto materialHandle = m_renderResourceLoader.loadMaterialAsync(std::move(material));
@@ -598,11 +609,13 @@ TerrainPiece TerrainBuilderImpl::constructTerrainPieceAsync(uint32_t x, uint32_t
   piece.splatMapFile = xmlSplatMap.attribute("file");
 
   int i = 0;
-  for (auto& textureXml : xmlSplatMap) {
-    ASSERT(i < 4, "Too many splat textures");
+  for (auto& xmlMaterial : xmlSplatMap) {
+    ASSERT(i < 4, "Too many splat materials");
 
-    fs::path filePath = textureXml.attribute("file");
-    piece.splatTextures[i++] = filePath;
+    piece.splatTextures[i] = xmlMaterial.attribute("colour");
+    piece.splatNormalMaps[i] = xmlMaterial.attribute("normal");
+
+    ++i;
   }
 
   constructTerrainPieceAsync(piece);

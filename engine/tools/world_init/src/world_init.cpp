@@ -31,9 +31,8 @@ void writeWorldXml(const fs::path& path, uint32_t gridW, uint32_t gridH, float c
 }
 
 void writeSliceZero(const fs::path& cellPath, uint32_t cellX, uint32_t cellY,
-  const fs::path& rTexture, const fs::path& gTexture, const fs::path& bTexture,
-  const fs::path& aTexture, float cellW, float cellH, float minElevation, float maxElevation,
-  float waterLevel)
+  const std::array<SplatMapMaterial, 4>& materials, float cellW, float cellH, float minElevation,
+  float maxElevation, float waterLevel)
 {
   std::ofstream stream{cellPath / "000.xml"};
 
@@ -55,10 +54,14 @@ void writeSliceZero(const fs::path& cellPath, uint32_t cellX, uint32_t cellY,
     "  <terrain water_level=\"" << waterLevel << "\">\n"
     "    <terrain_piece height_map=\"height_map.png\" inverted=\"false\">\n"
     "      <splat_map file=\"splat_map.png\">\n"
-    "        <texture file=\"" << rTexture.string() << "\"/>\n"
-    "        <texture file=\"" << gTexture.string() << "\"/>\n"
-    "        <texture file=\"" << bTexture.string() << "\"/>\n"
-    "        <texture file=\"" << aTexture.string() << "\"/>\n"
+    "        <material colour=\"" << materials[0].texture.string() << "\" normal=\""
+      << materials[0].normalMap.string() << "\"/>\n"
+    "        <material colour=\"" << materials[1].texture.string() << "\" normal=\""
+      << materials[1].normalMap.string() << "\"/>\n"
+    "        <material colour=\"" << materials[2].texture.string() << "\" normal=\""
+      << materials[2].normalMap.string() << "\"/>\n"
+    "        <material colour=\"" << materials[3].texture.string() << "\" normal=\""
+      << materials[3].normalMap.string() << "\"/>\n"
     "      </splat_map>\n"
     "      <transform>\n"
     "        " << ssMatrix.str() <<
@@ -89,21 +92,20 @@ std::string cellDirectoryName(uint32_t x, uint32_t y)
 
 } // namespace
 
-void createWorld(const fs::path& heightMap, const fs::path& splatMap, uint32_t gridW,
-  uint32_t gridH, float cellW, float cellH, const fs::path& rTexture, const fs::path& gTexture,
-  const fs::path& bTexture, const fs::path& aTexture, float minElevation, float maxElevation,
+void createWorld(const fs::path& heightMap, const SplatMap& splatMap, uint32_t gridW,
+  uint32_t gridH, float cellW, float cellH, float minElevation, float maxElevation,
   float waterLevel, const fs::path& outputDir)
 {
   writeWorldXml(outputDir / "world.xml", gridW, gridH, cellW, cellH);
 
   partitionImage(heightMap, ImageType::HeightMap, gridW, gridH, outputDir);
-  partitionImage(splatMap, ImageType::SplatMap, gridW, gridH, outputDir);
+  partitionImage(splatMap.splatMap, ImageType::SplatMap, gridW, gridH, outputDir);
 
   for (uint32_t i = 0; i < gridW; ++i) {
     for (uint32_t j = 0; j < gridH; ++j) {
       fs::path cellPath = outputDir / cellDirectoryName(i, j);
-      writeSliceZero(cellPath, i, j, rTexture, gTexture, bTexture, aTexture, cellW, cellH,
-        minElevation, maxElevation, waterLevel);
+      writeSliceZero(cellPath, i, j, splatMap.materials, cellW, cellH, minElevation, maxElevation,
+        waterLevel);
 
       for (uint32_t slice = 1; slice < NUM_SLICES; ++slice) {
         writeSlice(cellPath, slice);

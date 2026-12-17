@@ -25,6 +25,7 @@ struct TerrainPiece
   std::filesystem::path heightMapFile;
   std::filesystem::path splatMapFile;
   std::array<std::filesystem::path, 4> splatTextures;
+  std::array<std::filesystem::path, 4> splatNormalMaps;
   uint32_t cellX = 0;
   uint32_t cellY = 0;
 };

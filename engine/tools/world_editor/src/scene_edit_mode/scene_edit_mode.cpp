@@ -530,11 +530,15 @@ XmlNodePtr SceneEditModeImpl::writeTerrainXml(const SliceState& slice)
     auto xmlSplatMap = createXmlNode("splat_map");
     xmlSplatMap->setAttribute("file", piece.splatMapFile.string());
 
-    for (auto& texture : piece.splatTextures) {
-      auto xmlTexture = createXmlNode("texture");
-      xmlTexture->setAttribute("file", texture.string());
+    for (uint32_t i = 0; i < 4; ++i) {
+      auto& texture = piece.splatTextures[i];
+      auto& normalMap = piece.splatNormalMaps[i];
 
-      xmlSplatMap->addChild(std::move(xmlTexture));
+      auto xmlMaterial = createXmlNode("material");
+      xmlMaterial->setAttribute("colour", texture.string());
+      xmlMaterial->setAttribute("normal", normalMap.string());
+
+      xmlSplatMap->addChild(std::move(xmlMaterial));
     }
 
     auto& sysSpatial = m_core.engine().ecs().system<SysSpatial>();

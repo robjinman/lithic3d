@@ -373,6 +373,7 @@ TexturePtr loadRgbaKtxTexture(const std::vector<char>& data);
 TexturePtr loadGreyscalePngTexture(const std::vector<char>& data);
 
 const Buffer& getBuffer(const std::vector<Buffer>& buffers, BufferUsage usage);
+Buffer& getBuffer(std::vector<Buffer>& buffers, BufferUsage usage);
 
 // Sizes in metres
 //
