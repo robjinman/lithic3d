@@ -215,6 +215,7 @@ class RendererImpl : public Renderer
     // Meshes
     //
     void addMesh(ResourceId id, MeshPtr mesh) override;
+    const Mesh& getMesh(ResourceId id) const override;
     void removeMesh(ResourceId id) override;
 
     // Materials
@@ -2392,6 +2393,11 @@ void RendererImpl::addMesh(ResourceId id, MeshPtr mesh)
   DBG_TRACE(m_logger);
 
   m_resources->addMesh(id, std::move(mesh));
+}
+
+const Mesh& RendererImpl::getMesh(ResourceId id) const
+{
+  return m_resources->getMesh(id);
 }
 
 void RendererImpl::removeMesh(ResourceId id)

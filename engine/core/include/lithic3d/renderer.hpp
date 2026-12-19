@@ -106,6 +106,7 @@ class Renderer
     // Meshes
     //
     virtual void addMesh(ResourceId id, MeshPtr mesh) = 0;
+    virtual const Mesh& getMesh(ResourceId id) const = 0;
     virtual void removeMesh(ResourceId id) = 0;
 
     // Materials

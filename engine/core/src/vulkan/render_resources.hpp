@@ -162,6 +162,8 @@ class RenderResources
     virtual void addMesh(ResourceId id, MeshPtr mesh) = 0;
     // Threads: resource
     virtual void removeMesh(ResourceId id) = 0;
+    // Threads: main
+    virtual const Mesh& getMesh(ResourceId Id) const = 0;
     // Threads: render
     virtual void updateJointTransforms(ResourceId meshId, const std::vector<Mat4x4f>& joints,
       size_t currentFrame) = 0;

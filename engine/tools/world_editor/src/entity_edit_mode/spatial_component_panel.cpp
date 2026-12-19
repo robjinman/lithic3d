@@ -168,6 +168,8 @@ class SpatialComponentPanel : public ComponentPanel
     TransformPanelPtr m_transformPanel = nullptr;
     std::unique_ptr<AabbPanel> m_aabbPanel = nullptr;
     EntityId m_entityId = NULL_ENTITY_ID;
+
+    void onCalculateAabb();
 };
 
 SpatialComponentPanel::SpatialComponentPanel(wxWindow* parent, EditorCore& core,
@@ -187,8 +189,12 @@ SpatialComponentPanel::SpatialComponentPanel(wxWindow* parent, EditorCore& core,
   m_aabbPanel = std::make_unique<AabbPanel>(aabbBoxSizer->GetStaticBox(), m_mode);
   aabbBoxSizer->Add(m_aabbPanel->getWxPtr(), wxSizerFlags(1).Expand());
 
+  auto btnCalculate = new wxButton(m_panel, wxID_ANY, "Calculate AABB");
+  btnCalculate->Bind(wxEVT_BUTTON, [this](wxEvent&) { onCalculateAabb(); });
+
   vbox->Add(transformBoxSizer, wxSizerFlags(1).Expand());
   vbox->Add(aabbBoxSizer, wxSizerFlags(1).Expand());
+  vbox->Add(btnCalculate, wxSizerFlags(1).Expand());
 
   m_panel->SetSizer(vbox);
   m_panel->Layout();
@@ -216,6 +222,62 @@ void SpatialComponentPanel::repopulateFromMode()
   // Transform shouldn't change
 
   m_aabbPanel->setAabb(m_mode.getAabb(), false);
+}
+
+Aabb computeMeshAabb(const render::Mesh& mesh)
+{
+  constexpr float maxFloat = std::numeric_limits<float>::max();
+  constexpr float minFloat = std::numeric_limits<float>::lowest();
+  Aabb aabb{
+    .min{ maxFloat, maxFloat, maxFloat },
+    .max{ minFloat, minFloat, minFloat }
+  };
+
+  int i = 0;
+  for (; i < render::MAX_ATTRIBUTES; ++i) {
+    if (mesh.featureSet.vertexLayout.at(i) == render::BufferUsage::AttrPosition) {
+      break;
+    }
+  }
+
+  auto& buffer = mesh.attributeBuffers.at(i);
+  ASSERT(buffer.usage == render::BufferUsage::AttrPosition, "Mesh is missing position attributes");
+
+  for (auto& posMetres : buffer.data.data<Vec3f>()) {
+    auto posWorld = metresToWorldUnits(posMetres);
+
+    for (uint32_t i = 0; i < 3; ++i) {
+      if (posWorld[i] < aabb.min[i]) {
+        aabb.min[i] = posWorld[i];
+      }
+    }
+    for (uint32_t i = 0; i < 3; ++i) {
+      if (posWorld[i] > aabb.max[i]) {
+        aabb.max[i] = posWorld[i];
+      }
+    }
+  }
+
+  return aabb;
+}
+
+void SpatialComponentPanel::onCalculateAabb()
+{
+  auto& engine = m_core.engine();
+
+  ResourceId modelId = engine.ecs().system<SysRender3d>().getModelId(m_entityId);
+  auto& model = engine.modelLoader().getModel(modelId);
+
+  Aabb aabb;
+
+  for (auto& submodel : model.submodels) {
+    auto meshId = submodel->lods[0].resource.id();
+    auto& mesh = engine.renderer().getMesh(meshId);
+
+    aabb.add(computeMeshAabb(mesh));
+  }
+
+  m_aabbPanel->setAabb(aabb, false);
 }
 
 wxPanel* SpatialComponentPanel::getWxPtr()

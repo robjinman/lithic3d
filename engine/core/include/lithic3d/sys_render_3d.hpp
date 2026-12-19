@@ -122,6 +122,9 @@ class SysRender3d : public System
     virtual void addEntity(EntityId id, DSkyboxPtr skybox) = 0;
     virtual void addEntity(EntityId id, DParticleEmitterPtr particleEmitter) = 0;
 
+    // For model components only
+    virtual ResourceId getModelId(EntityId entityId) const = 0;
+
     virtual void setEntityColour(EntityId id, const Vec4f& colour) = 0;
 
     // TODO: Implement scissors?

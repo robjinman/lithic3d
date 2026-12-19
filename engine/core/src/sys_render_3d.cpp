@@ -120,6 +120,8 @@ class SysRender3dImpl : public SysRender3d
     void addEntity(EntityId id, DSkyboxPtr skybox) override;
     void addEntity(EntityId id, DParticleEmitterPtr particleEmitter) override;
 
+    ResourceId getModelId(EntityId entityId) const override;
+
     void preupdate() override;
 
     const std::string& name() const override;
@@ -284,6 +286,14 @@ const std::string& SysRender3dImpl::name() const
 {
   static const std::string name = "render_3d";
   return name;
+}
+
+ResourceId SysRender3dImpl::getModelId(EntityId entityId) const
+{
+  MAP_GET(i, m_modelHandles, entityId);
+  ASSERT(i != m_modelHandles.end(), "Entity " << entityId << " does not have a model component");
+
+  return i->second.id();
 }
 
 void SysRender3dImpl::extractComponentSpecs(const ComponentData& data,

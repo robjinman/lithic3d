@@ -136,6 +136,7 @@ class RenderResourcesImpl : public RenderResources
     // Meshes
     //
     void addMesh(ResourceId id, MeshPtr mesh) override;
+    const Mesh& getMesh(ResourceId id) const override;
     void removeMesh(ResourceId id) override;
     void updateJointTransforms(ResourceId meshId, const std::vector<Mat4x4f>& joints,
       size_t currentFrame) override;
@@ -531,6 +532,16 @@ void RenderResourcesImpl::addMesh(ResourceId id, MeshPtr mesh)
     SCOPED_LOCK(m_mutex);
     m_meshes[id] = std::move(data);
   }
+}
+
+const Mesh& RenderResourcesImpl::getMesh(ResourceId id) const
+{
+  MAP_GET(i, m_meshes, id);
+  ASSERT(i != m_meshes.end(), "No mesh with id " << id);
+
+  // TODO: Mutex?
+
+  return *i->second->mesh;
 }
 
 void RenderResourcesImpl::removeMesh(ResourceId id)
