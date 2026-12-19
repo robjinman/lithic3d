@@ -70,6 +70,7 @@ struct Model
 {
   AnimationSetPtr animations; // TODO: Share between models
   std::vector<SubmodelPtr> submodels;
+  // TODO: Convex hull collision meshes
   std::filesystem::path filePath;
 };
 

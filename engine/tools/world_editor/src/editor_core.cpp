@@ -388,7 +388,7 @@ EntityId EditorCoreImpl::constructLight()
   m_engine->ecs().componentStore().allocate<DSpatial, DDirectionalLight>(id);
 
   DSpatial spatial{
-    .transform = {},
+    .transform = translationMatrix4x4(metresToWorldUnits(Vec3f{ 0.f, 10.f, 10.f })),
     .parent = m_engine->ecs().system<SysSpatial>().root(),
     .enabled = true,
     .aabb{}

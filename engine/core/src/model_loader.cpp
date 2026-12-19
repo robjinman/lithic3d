@@ -455,6 +455,11 @@ void ModelLoaderImpl::loadMeshes(const std::vector<std::vector<char>>& dataBuffe
   for (size_t i = 0; i < modelDesc.meshes.size(); ++i) {
     auto& meshDesc = modelDesc.meshes[i];
 
+    // TODO: Make use of collision volumes
+    if (meshDesc.name.starts_with("COLLISION")) {
+      continue;
+    }
+
     unsigned int lod = 0;
     std::string meshName;
     meshName.resize(32);
