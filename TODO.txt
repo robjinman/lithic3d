@@ -15,3 +15,16 @@ EDITOR
 
 * Adjust movement speed
 * Mini-map with click to navigate
+* Disable shadows
+* Prefab groups
+* Categories
+* Object/cursor free movement
+* Lock movement to axis
+* Snap to grid
+* Lower object until collision
+* Fix render checkbox resetting on apply
+* Fix cursor pane disappearing on reentering scene edit mode
+* Default size for static boxes
+* Delete entity
+* Undo/redo
+* Navigation history (with undo/redo)
