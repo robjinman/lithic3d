@@ -291,8 +291,6 @@ const std::string& SysRender3dImpl::name() const
 ResourceId SysRender3dImpl::getModelId(EntityId entityId) const
 {
   MAP_GET(i, m_modelHandles, entityId);
-  ASSERT(i != m_modelHandles.end(), "Entity " << entityId << " does not have a model component");
-
   return i->second.id();
 }
 

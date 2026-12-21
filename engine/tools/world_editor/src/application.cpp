@@ -18,6 +18,8 @@ class Application : public wxApp
 
 bool Application::OnInit()
 {
+  //wxImage::AddHandler(new wxPNGHandler);
+
   m_mainWindow = createMainWindow("Lithic3D World Editor");
   m_mainWindow->Show();
 

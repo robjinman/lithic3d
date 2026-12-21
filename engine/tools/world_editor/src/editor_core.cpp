@@ -39,6 +39,7 @@ class EditorCoreImpl : public EditorCore
     void recentreCursor() override;
 
     void lookAt(EntityId entityId, const Vec3f& dir) override;
+    void goToPosition(const Vec3f& pos) override;
 
     void onKeyDown(KeyboardKey key) override;
     void onKeyUp(KeyboardKey key) override;
@@ -147,6 +148,14 @@ Vec3f EditorCoreImpl::getCursorRotation()
 const Vec3f& EditorCoreImpl::getCursorScale() const
 {
   return m_activeScale;
+}
+
+void EditorCoreImpl::goToPosition(const Vec3f& pos)
+{
+  auto& camera = m_engine->ecs().system<SysRender3d>().camera();
+  camera.setPosition(pos);
+
+  positionCursor();
 }
 
 Mat4x4f EditorCoreImpl::getCursorTransform() const

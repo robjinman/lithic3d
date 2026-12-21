@@ -35,6 +35,7 @@ class EditorCore
     virtual lithic3d::Mat4x4f getCursorTransform() const = 0;
 
     virtual void lookAt(lithic3d::EntityId entityId, const lithic3d::Vec3f& dir) = 0;
+    virtual void goToPosition(const lithic3d::Vec3f& pos) = 0;
 
     virtual void setCursorDistance(float worldUnits) = 0;
     virtual void setCursorRotation(const lithic3d::Vec3f& ori) = 0;

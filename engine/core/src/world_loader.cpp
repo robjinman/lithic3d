@@ -56,6 +56,7 @@ class WorldLoaderImpl : public WorldLoader
     EntityId root() const override;
     TerrainBuilder& terrainBuilder() const override;
     ResourceHandle loadCellSliceAsync(uint32_t x, uint32_t y, uint32_t sliceIdx) override;
+    ResourceHandle getTerrain(ResourceId cellSliceId) const override;
     std::vector<EntityInfo> createEntities(ResourceId cellSliceId) override;
     void reloadTerrain(ResourceId cellSliceId) override;
 
@@ -95,7 +96,7 @@ WorldLoaderImpl::WorldLoaderImpl(Ecs& ecs, const GameDataPaths& paths, EntityFac
 
   loadWorldInfo(*worldXml);
 
-  Vec2f cellSize = worldUnitsToMetres(Vec2f{ m_worldInfo.cellWidth, m_worldInfo.cellHeight });
+  Vec2f cellSize{ m_worldInfo.cellWidth, m_worldInfo.cellHeight };
 
   m_terrainBuilder = createTerrainBuilder(cellSize, m_ecs, modelLoader, renderResourceLoader,
     m_resourceManager, m_paths, m_logger);
@@ -114,6 +115,12 @@ void WorldLoaderImpl::constructRoot()
     .enabled = true,
     .aabb{}
   });
+}
+
+ResourceHandle WorldLoaderImpl::getTerrain(ResourceId cellSliceId) const
+{
+  MAP_GET(i, m_cellSlices, cellSliceId);
+  return i->second.terrain;
 }
 
 TerrainBuilder& WorldLoaderImpl::terrainBuilder() const
@@ -234,8 +241,8 @@ void WorldLoaderImpl::loadWorldInfo(const XmlNode& node)
   m_worldInfo = WorldInfo{
     .gridWidth = static_cast<uint32_t>(std::stoi(node.attribute("grid_width"))),
     .gridHeight = static_cast<uint32_t>(std::stoi(node.attribute("grid_height"))),
-    .cellWidth = metresToWorldUnits(std::stof(node.attribute("cell_width"))),
-    .cellHeight = metresToWorldUnits(std::stof(node.attribute("cell_height")))
+    .cellWidth = std::stof(node.attribute("cell_width")),
+    .cellHeight = std::stof(node.attribute("cell_height"))
   };
 }
 

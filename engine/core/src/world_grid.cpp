@@ -4,6 +4,7 @@
 #include "lithic3d/events.hpp"
 #include "lithic3d/ecs.hpp"
 #include "lithic3d/logger.hpp"
+#include "lithic3d/utils.hpp"
 #include <map>
 #include <set>
 #include <queue>
@@ -196,6 +197,7 @@ class WorldGridImpl : public WorldGrid
     void wait() override;
     void unloadAll() override;
     EntityId root() const override;
+    //ResourceHandle getTerrainRegion(uint32_t x, uint32_t y, uint32_t sliceIndex) const override;
 
   private:
     Logger& m_logger;
@@ -221,6 +223,14 @@ EntityId WorldGridImpl::root() const
 {
   return m_worldLoader.root();
 }
+/*
+ResourceHandle WorldGridImpl::getTerrainRegion(uint32_t x, uint32_t y, uint32_t sliceIndex) const
+{
+  SliceCoords coords{x, y, sliceIndex};
+  MAP_GET(i, m_slices, coords);
+
+  return m_worldLoader.getTerrain(i->second.id());
+}*/
 
 void WorldGridImpl::unloadAll()
 {
@@ -249,8 +259,8 @@ void WorldGridImpl::reloadTerrain()
 
 void WorldGridImpl::update(const Vec3f& cameraPos)
 {
-  float cellW = m_worldLoader.worldInfo().cellWidth;
-  float cellH = m_worldLoader.worldInfo().cellHeight;
+  float cellW = metresToWorldUnits(m_worldLoader.worldInfo().cellWidth);
+  float cellH = metresToWorldUnits(m_worldLoader.worldInfo().cellHeight);
 
   auto cellX = static_cast<int>(cameraPos[0] / cellW);
   auto cellY = static_cast<int>(cameraPos[2] / cellH);

@@ -537,7 +537,6 @@ void RenderResourcesImpl::addMesh(ResourceId id, MeshPtr mesh)
 const Mesh& RenderResourcesImpl::getMesh(ResourceId id) const
 {
   MAP_GET(i, m_meshes, id);
-  ASSERT(i != m_meshes.end(), "No mesh with id " << id);
 
   // TODO: Mutex?
 

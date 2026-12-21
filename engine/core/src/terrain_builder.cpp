@@ -34,19 +34,6 @@ using render::AlignedBytes;
 namespace
 {
 
-struct Water
-{
-  Vec3f position;
-  ResourceHandle model;
-};
-
-struct TerrainRegion
-{
-  EntityId parentId = NULL_ENTITY_ID;
-  std::vector<TerrainPiece> land;
-  Water water;
-};
-
 std::string cellName(uint32_t x, uint32_t y)
 {
   std::stringstream ss;
@@ -64,6 +51,7 @@ class TerrainBuilderImpl : public TerrainBuilder
     ResourceHandle loadTerrainRegionAsync(uint32_t x, uint32_t y, XmlNodePtr xmlTerrain) override;
     std::vector<EntityId> createEntities(EntityId parentId, ResourceId regionId) override;
     const TerrainPiece& getTerrainPiece(EntityId id) const override;
+    const TerrainRegion& getTerrainRegion(ResourceId id) const override;
     void reloadTerrainRegion(ResourceId regionId) override;
 
   private:
@@ -101,6 +89,12 @@ TerrainBuilderImpl::TerrainBuilderImpl(const Vec2f& cellSizeMetres, Ecs& ecs,
   , m_paths(paths)
   , m_cellSizeMetres(cellSizeMetres)
 {
+}
+
+const TerrainRegion& TerrainBuilderImpl::getTerrainRegion(ResourceId id) const
+{
+  MAP_GET(i, m_regions, id);
+  return i->second;
 }
 
 const TerrainPiece& TerrainBuilderImpl::getTerrainPiece(EntityId id) const
@@ -449,8 +443,8 @@ MeshPtr TerrainBuilderImpl::constructWaterMesh(const Vec2f& cellSize) const
   mesh->featureSet = render::MeshFeatureSet{
     .vertexLayout = {
       BufferUsage::AttrPosition,
-      BufferUsage::AttrNormal,  // TODO: Remove?
-      BufferUsage::AttrTexCoord // TODO: Remove?
+      BufferUsage::AttrNormal,
+      BufferUsage::AttrTexCoord
     },
     .flags = 0
   };
@@ -595,8 +589,6 @@ void TerrainBuilderImpl::constructTerrainPieceAsync(TerrainPiece& piece) const
 TerrainPiece TerrainBuilderImpl::constructTerrainPieceAsync(uint32_t x, uint32_t y,
   const XmlNode& xmlTerrainPiece) const
 {
-  const auto cellPath = fs::path{m_worldName} / cellName(x, y);
-
   TerrainPiece piece;
   piece.cellX = x;
   piece.cellY = y;

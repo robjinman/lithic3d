@@ -30,6 +30,19 @@ struct TerrainPiece
   uint32_t cellY = 0;
 };
 
+struct Water
+{
+  Vec3f position;
+  ResourceHandle model;
+};
+
+struct TerrainRegion
+{
+  EntityId parentId = NULL_ENTITY_ID;
+  std::vector<TerrainPiece> land;
+  Water water;
+};
+
 class TerrainBuilder
 {
   public:
@@ -40,6 +53,7 @@ class TerrainBuilder
     virtual std::vector<EntityId> createEntities(EntityId parentId, ResourceId regionId) = 0;
 
     virtual const TerrainPiece& getTerrainPiece(EntityId id) const = 0;
+    virtual const TerrainRegion& getTerrainRegion(ResourceId id) const = 0;
     virtual void reloadTerrainRegion(ResourceId regionId) = 0;
 
     virtual ~TerrainBuilder() = default;

@@ -72,6 +72,8 @@ class SceneEditModeImpl : public SceneEditMode
     void activate() override;
     void deactivate() override;
 
+    void goToPosition(float x, float z) override;
+
     std::vector<EntityIdAndType> getEntities() const override;
     void setActivePrefab(const std::string& name) override;
     const std::string& getActivePrefab() const override;
@@ -104,12 +106,14 @@ class SceneEditModeImpl : public SceneEditMode
       std::map<std::string, EntityId>&);
     XmlNodePtr writeEntitiesXml(const SliceState& slice, std::map<std::string, EntityId>& prefabs);
     XmlNodePtr writeTerrainXml(const SliceState& slice);
+    void loadCell(const Vec3f& pos);
     void loadCurrentCell();
     void instantiateActivePrefab();
     void cancelActivePrefab();
     void applyCurrentTransformToEntity();
     void cancelCurrentEntityTransform();
     void setEntityColour(EntityId id, const Vec4f& colour);
+    float elevationAtPoint(float x, float z) const;
 
     EditorCore& m_core;
     State m_state = State::None;
@@ -185,13 +189,76 @@ EventHandle SceneEditModeImpl::listen(Event event, const EventHandler& handler)
 
 Vec2i SceneEditModeImpl::cellFromPosition(const Vec3f& pos) const
 {
-  float cellW = m_core.engine().worldLoader().worldInfo().cellWidth;
-  float cellH = m_core.engine().worldLoader().worldInfo().cellHeight;
+  float cellW = metresToWorldUnits(m_core.engine().worldLoader().worldInfo().cellWidth);
+  float cellH = metresToWorldUnits(m_core.engine().worldLoader().worldInfo().cellHeight);
 
   return {
     static_cast<int>(pos[0] / cellW),
     static_cast<int>(pos[2] / cellH)
   };
+}
+
+// TODO: Move to TerrainBuilder or WorldLoader?
+float SceneEditModeImpl::elevationAtPoint(float x, float z) const
+{
+  auto& worldLoader = m_core.engine().worldLoader();
+
+  auto cell = cellFromPosition({ x, 0.f, z });
+
+  Vec3i cellSliceIndex{ cell[0], cell[1], 0 };
+  auto cellSliceId = m_worldState.slices.at(cellSliceIndex).handle.id();
+  auto terrainRegionId = worldLoader.getTerrain(cellSliceId).id();
+
+  auto& terrainRegion = worldLoader.terrainBuilder().getTerrainRegion(terrainRegionId);
+  assert(terrainRegion.land.size() > 0);
+  auto& terrainPiece = terrainRegion.land.at(0);
+
+  auto toPieceSpace = inverse(terrainPiece.transform);
+  Vec4f p = toPieceSpace * Vec4f{x, 0.f, z, 1.f};
+
+  for (auto& chunk : terrainPiece.chunks) {
+    if (inRange(p[0], chunk.offset[0], chunk.offset[0] + chunk.dimensions[0])
+      && inRange(p[2], chunk.offset[2], chunk.offset[2] + chunk.dimensions[2])) {
+
+      Mat4x4f t = translationMatrix4x4(chunk.offset);
+      HeightMapSampler sampler{chunk.heightMap, t};
+
+      auto triangle = sampler.triangle({ p[0], p[2] });
+
+      if (triangle.has_value()) {
+        auto tri = triangle.value();
+        Vec4f A = terrainPiece.transform * Vec4f{tri[0][0], tri[0][1], tri[0][2], 1.f};
+        Vec4f B = terrainPiece.transform * Vec4f{tri[1][0], tri[1][1], tri[1][2], 1.f};
+        Vec4f C = terrainPiece.transform * Vec4f{tri[2][0], tri[2][1], tri[2][2], 1.f};
+
+        return (A[1] + B[1] + C[1]) / 3.f;
+      }
+    }
+  }
+
+  return 0.f;
+}
+
+void SceneEditModeImpl::goToPosition(float x, float z)
+{
+  cancelTransform();
+
+  auto cell = cellFromPosition({ x, 0.f, z });
+
+  Vec3i cellSliceIndex{ cell[0], cell[1], 0 };
+  if (!m_worldState.slices.contains(cellSliceIndex)) {
+    loadCell({ x, 0.f, z });
+  }
+
+  auto& sysRender3d = m_core.engine().ecs().system<SysRender3d>();
+  auto& camera = sysRender3d.camera();
+
+  auto cameraPos = camera.getPosition();
+  float heightAboveGround = cameraPos[1] - elevationAtPoint(cameraPos[0], cameraPos[2]);
+
+  float y = elevationAtPoint(x, z) + heightAboveGround;
+
+  m_core.goToPosition({ x, y, z });
 }
 
 std::vector<EntityIdAndType> SceneEditModeImpl::getEntities() const
@@ -656,18 +723,23 @@ void SceneEditModeImpl::cancelActivePrefab()
   m_cursorEntityId = NULL_ENTITY_ID;
 }
 
-void SceneEditModeImpl::loadCurrentCell()
+void SceneEditModeImpl::loadCell(const Vec3f& pos)
 {
-  auto& camera = m_core.engine().ecs().system<SysRender3d>().camera();
   auto& worldLoader = m_core.engine().worldLoader();
 
-  auto cell = cellFromPosition(camera.getPosition());
+  auto cell = cellFromPosition(pos);
   for (int i = 0; i < 6; ++i) {
     auto slice = worldLoader.loadCellSliceAsync(cell[0], cell[1], i).wait();
 
     m_worldState.slices.insert_or_assign({ cell[0], cell[1], i }, SliceState{slice,
       worldLoader.createEntities(slice.id()), false});
   }
+}
+
+void SceneEditModeImpl::loadCurrentCell()
+{
+  auto& camera = m_core.engine().ecs().system<SysRender3d>().camera();
+  loadCell(camera.getPosition());
 }
 
 void SceneEditModeImpl::positionCursorEntity()

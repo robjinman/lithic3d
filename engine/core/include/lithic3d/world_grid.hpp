@@ -18,6 +18,8 @@ struct WorldTraversalOptions
   std::array<uint32_t, NUM_WORLD_SLICES> sliceLoadDistances;
 };
 
+class ResourceHandle;
+
 class WorldGrid
 {
   public:
@@ -26,6 +28,7 @@ class WorldGrid
     virtual void reloadTerrain() = 0;
     virtual void unloadAll() = 0;
     virtual EntityId root() const = 0;
+    //virtual ResourceHandle getTerrainRegion(uint32_t x, uint32_t y, uint32_t sliceIndex) const = 0;
 
     virtual ~WorldGrid() = default;
 };

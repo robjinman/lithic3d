@@ -15,7 +15,7 @@ struct WorldInfo
 {
   uint32_t gridWidth = 0;
   uint32_t gridHeight = 0;
-  float cellWidth = 0;
+  float cellWidth = 0;  // Metres
   float cellHeight = 0;
 };
 
@@ -48,6 +48,7 @@ class WorldLoader
     virtual std::vector<EntityInfo> createEntities(ResourceId cellSliceId) = 0;
 
     virtual void reloadTerrain(ResourceId cellSliceId) = 0;
+    virtual ResourceHandle getTerrain(ResourceId cellSliceId) const = 0;
 
     // To unload a cell slice, delete the entities first, then delete the slice handle
 
