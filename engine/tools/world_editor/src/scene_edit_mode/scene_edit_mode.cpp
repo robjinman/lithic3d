@@ -208,6 +208,7 @@ float SceneEditModeImpl::elevationAtPoint(float x, float z) const
   Vec3i cellSliceIndex{ cell[0], cell[1], 0 };
   auto cellSliceId = m_worldState.slices.at(cellSliceIndex).handle.id();
   auto terrainRegionId = worldLoader.getTerrain(cellSliceId).id();
+  assert(terrainRegionId != NULL_RESOURCE_ID);
 
   auto& terrainRegion = worldLoader.terrainBuilder().getTerrainRegion(terrainRegionId);
   assert(terrainRegion.land.size() > 0);

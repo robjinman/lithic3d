@@ -83,12 +83,12 @@ class Vector
 
     const T* data() const
     {
-      return m_data;
+      return m_data.data();
     }
 
     T* data()
     {
-      return m_data;
+      return m_data.data();
     }
 
     const T& operator[](size_t i) const
@@ -250,7 +250,7 @@ class Vector
 
     bool operator<(const Vector<T, N>& rhs) const
     {
-      return squareMagnitude() < rhs.squareMagnitude();
+      return m_data < rhs.m_data;
     }
 
     T dot(const Vector<T, N>& rhs) const
@@ -272,7 +272,7 @@ class Vector
     }
 
   private:
-    T m_data[N];
+    std::array<T, N> m_data;
 };
 
 template<typename T, size_t N>
@@ -308,17 +308,17 @@ class Matrix
 
     void assign(const std::array<T, ROWS * COLS>& data)
     {
-      std::memcpy(m_data, data.data(), data.size() * sizeof(T));
+      m_data = data;
     }
 
     const T* data() const
     {
-      return m_data;
+      return m_data.data();
     }
 
     T* data()
     {
-      return m_data;
+      return m_data.data();
     }
 
     const T& at(size_t row, size_t col) const
@@ -442,7 +442,7 @@ class Matrix
     }
 
   private:
-    T m_data[ROWS * COLS];
+    std::array<T, ROWS * COLS> m_data;
 };
 
 template<typename T, size_t ROWS, size_t COLS>

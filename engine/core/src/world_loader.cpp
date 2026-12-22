@@ -135,8 +135,14 @@ EntityId WorldLoaderImpl::root() const
 
 void WorldLoaderImpl::reloadTerrain(ResourceId cellSliceId)
 {
-  auto& slice = m_cellSlices.at(cellSliceId);
-  m_terrainBuilder->reloadTerrainRegion(slice.terrain.id());
+  ResourceId terrainRegionId = NULL_RESOURCE_ID;
+
+  {
+    SCOPED_LOCK(m_mutex);
+    terrainRegionId = m_cellSlices.at(cellSliceId).terrain.id();
+  }
+
+  m_terrainBuilder->reloadTerrainRegion(terrainRegionId);
 }
 
 std::vector<EntityInfo> WorldLoaderImpl::createEntities(ResourceId cellSliceId)
@@ -181,7 +187,7 @@ const WorldInfo& WorldLoaderImpl::worldInfo() const
 }
 
 ResourceHandle WorldLoaderImpl::loadCellSliceAsync(uint32_t x, uint32_t y, uint32_t sliceIdx)
-{ 
+{
   auto handle = m_resourceManager.loadResource([this, x, y, sliceIdx](ResourceId id) {
     const auto cellSliceFilePath = fs::path{m_worldName} / cellSlicePath(x, y, sliceIdx);
 
@@ -222,16 +228,19 @@ ResourceHandle WorldLoaderImpl::loadCellSliceAsync(uint32_t x, uint32_t y, uint3
     };
   });
 
-  DBG_ASSERT(!m_cellSlices.contains(handle.id()), "Cell slice already loaded");
+  {
+    SCOPED_LOCK(m_mutex);
 
-  m_cellSlices.insert({ handle.id(), CellSlice{
-    .x = x,
-    .y = y,
-    .sliceIdx = sliceIdx,
-    .prefabs = {},
-    .pendingEntities = {},
-    .terrain = {}
-  }});
+    // The resource thread running the above lambda may get there first
+    if (!m_cellSlices.contains(handle.id())) {
+      m_cellSlices.insert({ handle.id(), CellSlice{}});
+    }
+
+    auto& slice = m_cellSlices.at(handle.id());
+    slice.x = x;
+    slice.y = y;
+    slice.sliceIdx = sliceIdx;
+  }
 
   return handle;
 }
