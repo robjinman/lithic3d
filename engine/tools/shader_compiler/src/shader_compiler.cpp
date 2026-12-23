@@ -90,13 +90,14 @@ struct ShaderSource
 class ShaderCompilerImpl : public ShaderCompiler
 {
   public:
-    ShaderCompilerImpl(const fs::path& sourcesDir, const fs::path& outputDir);
+    ShaderCompilerImpl(const fs::path& sourcesDir, const fs::path& outputDir, bool editorMode);
 
     ShaderProgram compileShaderProgram(const ShaderProgramSpec& spec) override;
 
   private:
     fs::path m_sourcesDir;
     fs::path m_outputDir;
+    bool m_editorMode;
 
     ShaderByteCode compileShader(const ShaderSource& source);
     ShaderSource loadVertShaderSource(const ShaderProgramSpec& spec) const;
@@ -109,9 +110,11 @@ class ShaderCompilerImpl : public ShaderCompiler
       const ShaderByteCode& code);
 };
 
-ShaderCompilerImpl::ShaderCompilerImpl(const fs::path& sourcesDir, const fs::path& outputDir)
+ShaderCompilerImpl::ShaderCompilerImpl(const fs::path& sourcesDir, const fs::path& outputDir,
+  bool editorMode)
   : m_sourcesDir(sourcesDir)
   , m_outputDir(outputDir)
+  , m_editorMode(editorMode)
 {
 }
 
@@ -198,6 +201,10 @@ ShaderSource ShaderCompilerImpl::loadVertShaderSource(const ShaderProgramSpec& s
   source.fileName = selectVertShader(spec);
   source.source = readBinaryFile(m_sourcesDir / "vertex" / (source.fileName + ".glsl"));
 
+  if (m_editorMode) {
+    source.defines.push_back("EDITOR_MODE");
+  }
+
   for (auto attr : spec.meshFeatures.vertexLayout) {
     switch (attr) {
       case BufferUsage::AttrPosition: source.defines.push_back("ATTR_POSITION"); break;
@@ -246,6 +253,10 @@ ShaderSource ShaderCompilerImpl::loadFragShaderSource(const ShaderProgramSpec& s
   source.type = ShaderType::Fragment;
   source.fileName = selectFragShader(spec);
   source.source = readBinaryFile(m_sourcesDir / "fragment" / (source.fileName + ".glsl"));
+
+  if (m_editorMode) {
+    source.defines.push_back("EDITOR_MODE");
+  }
 
   if (spec.meshFeatures.flags.test(MeshFeatures::IsInstanced)) {
     source.defines.push_back("IS_INSTANCED");
@@ -358,9 +369,10 @@ ShaderByteCode ShaderCompilerImpl::compileShader(const ShaderSource& source)
 
 } // namespace
 
-ShaderCompilerPtr createShaderCompiler(const fs::path& sourcesDir, const fs::path& outputDir)
+ShaderCompilerPtr createShaderCompiler(const fs::path& sourcesDir, const fs::path& outputDir,
+  bool editorMode)
 {
-  return std::make_unique<ShaderCompilerImpl>(sourcesDir, outputDir);
+  return std::make_unique<ShaderCompilerImpl>(sourcesDir, outputDir, editorMode);
 }
 
 } // namespace tools

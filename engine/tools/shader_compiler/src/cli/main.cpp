@@ -4,7 +4,6 @@
 #include <lithic3d/utils.hpp>
 #include <lithic3d/logger.hpp>
 #include <iostream>
-#include <set>
 
 namespace fs = std::filesystem;
 using namespace lithic3d;
@@ -12,8 +11,8 @@ using namespace lithic3d;
 // TODO: Use boost::program_options
 int main(int argc, char** argv)
 {
-  if (argc != 4) {
-    std::cerr << "Usage: " << argv[0] << " sources_dir manifest output_dir" << std::endl;
+  if (argc < 4 || argc > 5) {
+    std::cerr << "Usage: " << argv[0] << " sources_dir manifest output_dir [--editor]" << std::endl;
     return EXIT_FAILURE;
   }
 
@@ -22,10 +21,14 @@ int main(int argc, char** argv)
   const fs::path sourcesDir = argv[1];
   const fs::path manifestPath = argv[2];
   const fs::path outputDir = argv[3];
+  bool editorMode = false;
+  if (argc == 5 && std::string(argv[4]) == "--editor") {
+    editorMode = true;
+  }
 
   std::filesystem::create_directories(outputDir);
 
-  auto compiler = tools::createShaderCompiler(sourcesDir, outputDir);
+  auto compiler = tools::createShaderCompiler(sourcesDir, outputDir, editorMode);
 
   auto data = readBinaryFile(manifestPath);
   auto specs = parseShaderManifest(data, *logger);

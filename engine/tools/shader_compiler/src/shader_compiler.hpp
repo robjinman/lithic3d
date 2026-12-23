@@ -19,7 +19,7 @@ class ShaderCompiler
 using ShaderCompilerPtr = std::unique_ptr<ShaderCompiler>;
 
 ShaderCompilerPtr createShaderCompiler(const std::filesystem::path& sourcesDir,
-  const std::filesystem::path& outputDir);
+  const std::filesystem::path& outputDir, bool editorMode);
 
 } // namespace tools
 } // namespace lithic3d

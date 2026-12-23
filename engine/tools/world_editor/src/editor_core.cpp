@@ -338,7 +338,7 @@ void EditorCoreImpl::createEngine()
   auto fileSystem = createDefaultFileSystem(std::move(platformPaths));
 
   m_config.paths = GameDataPaths{
-    .shadersDir = fileSystem->directory(m_projectRoot / "data/shaders"),
+    .shadersDir = fileSystem->directory(m_projectRoot / "editor/cache/shaders"),
     .texturesDir = fileSystem->directory(m_projectRoot / "data/textures"),
     .soundsDir = fileSystem->directory(m_projectRoot / "data/sounds"),
     .prefabsDir = fileSystem->directory(m_projectRoot / "data/prefabs"),

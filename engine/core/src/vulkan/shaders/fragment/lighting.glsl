@@ -46,6 +46,7 @@ vec3 computeDirectionalLight(vec3 worldPos, vec3 normal, float materialSpecular,
 {
   float shadow = 0.0;
 
+#ifndef EDITOR_MODE
   if (receiveShadow) {
     // TODO: Store these numbers somewhere
     // Must match sizes of frustum sections calculated in SysRender3d.cpp
@@ -66,6 +67,7 @@ vec3 computeDirectionalLight(vec3 worldPos, vec3 normal, float materialSpecular,
     vec2 lightSpaceXy = lightSpacePos.xy * 0.5 + 0.5;
     shadow = sampleShadowMap(cascade, lightSpaceXy, lightSpacePos.z);
   }
+#endif
 
   float intensity = lighting.directionalLight.ambient;
 

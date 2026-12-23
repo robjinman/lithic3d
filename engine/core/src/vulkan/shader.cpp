@@ -60,7 +60,6 @@ ShaderProgram loadShaderProgram(DirectoryPtr directory, const ShaderProgramSpec&
     }
   }
 
-
   return program;
 }
 

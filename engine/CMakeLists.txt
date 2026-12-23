@@ -305,7 +305,24 @@ if(TARGET shader_compiler)
     COMMENT "Running shader_compiler to produce SPV files..."
   )
 
-  add_custom_target(generate_shaders ALL
+  add_custom_target(generate_game_shaders ALL
+    DEPENDS "${SHADER_STAMP}"
+  )
+
+  set(SHADER_OUT_DIR "${GAME_PROJECT_DIRECTORY}/editor/cache/shaders")
+  set(SHADER_STAMP "${SHADER_OUT_DIR}/.shaders_generated.stamp")
+
+  add_custom_command(
+    OUTPUT "${SHADER_STAMP}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SHADER_OUT_DIR}"
+    COMMAND "$<TARGET_FILE:shader_compiler>" "${SHADER_DIR}" "${GAME_PROJECT_DIRECTORY}/data/shaders.xml" "${SHADER_OUT_DIR}" "--editor"
+    COMMAND ${CMAKE_COMMAND} -E touch "${SHADER_STAMP}"
+    DEPENDS ${SHADER_SRCS} "${GAME_PROJECT_DIRECTORY}/data/shaders.xml"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    COMMENT "Running shader_compiler to produce SPV files..."
+  )
+
+  add_custom_target(generate_editor_shaders ALL
     DEPENDS "${SHADER_STAMP}"
   )
 endif()

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "renderer.hpp"
-#include <filesystem>
 
 namespace lithic3d
 {

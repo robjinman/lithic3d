@@ -42,6 +42,7 @@ struct ShaderProgramSpec
   RenderPass renderPass;
   MeshFeatureSet meshFeatures;
   MaterialFeatureSet materialFeatures;
+  bool editorMode = false;
 
   inline bool operator==(const ShaderProgramSpec& rhs) const
   {
