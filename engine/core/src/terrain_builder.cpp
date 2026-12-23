@@ -484,6 +484,86 @@ MeshPtr TerrainBuilderImpl::constructWaterMesh(const Vec2f& cellSize) const
   return mesh;
 }
 
+void smoothHorizontalSeam(Mesh& meshA, const Recti& rectA, Mesh& meshB, const Recti& rectB)
+{
+  assert(rectA.h == rectB.h);
+
+  auto normalsA = meshA.attributeBuffers.at(1).data.data<Vec3f>();
+  auto normalsB = meshB.attributeBuffers.at(1).data.data<Vec3f>();
+
+  for (uint32_t chunkPxZ = 1; chunkPxZ < rectA.h; ++chunkPxZ) {
+    uint32_t indexA = chunkPxZ * rectA.w + (rectA.w - 1);
+    uint32_t indexB = chunkPxZ * rectB.w + 1;
+
+    uint32_t Ba = indexA;
+    uint32_t Ca = indexA - rectA.w;
+
+    uint32_t Ab = indexB - 1;
+    uint32_t Db = indexB - rectB.w - 1;
+
+    Vec3f normal0 = (normalsA[Ba] + normalsB[Ab]) * 0.5f;
+    Vec3f normal1 = (normalsA[Ca] + normalsB[Db]) * 0.5f;
+
+    normalsA[Ba] = normal0;
+    normalsA[Ca] = normal1;
+    normalsB[Ab] = normal0;
+    normalsB[Db] = normal1;
+  }
+}
+
+void smoothVerticalSeam(Mesh& meshA, const Recti& rectA, Mesh& meshB, const Recti& rectB)
+{
+  assert(rectA.w == rectB.w);
+
+  auto normalsA = meshA.attributeBuffers.at(1).data.data<Vec3f>();
+  auto normalsB = meshB.attributeBuffers.at(1).data.data<Vec3f>();
+
+  for (uint32_t chunkPxX = 1; chunkPxX < rectA.w; ++chunkPxX) {
+    uint32_t indexA = rectA.w * (rectA.h - 1) + chunkPxX;
+    uint32_t indexB = rectB.w + chunkPxX;
+
+    uint32_t Aa = indexA - 1;
+    uint32_t Ba = indexA;
+
+    uint32_t Cb = indexB - rectB.w;
+    uint32_t Db = indexB - rectB.w - 1;
+
+    Vec3f normal0 = (normalsA[Aa] + normalsB[Db]) * 0.5f;
+    Vec3f normal1 = (normalsA[Ba] + normalsB[Cb]) * 0.5f;
+
+    normalsA[Aa] = normal0;
+    normalsA[Ba] = normal1;
+    normalsB[Db] = normal0;
+    normalsB[Cb] = normal1;
+  }
+}
+
+void smoothCornerSeam(Mesh& meshA, const Recti& rectA, Mesh& meshB, const Recti& rectB, Mesh& meshC,
+  const Recti& rectC, Mesh& meshD, const Recti& rectD)
+{
+  auto normalsA = meshA.attributeBuffers.at(1).data.data<Vec3f>();
+  auto normalsB = meshB.attributeBuffers.at(1).data.data<Vec3f>();
+  auto normalsC = meshC.attributeBuffers.at(1).data.data<Vec3f>();
+  auto normalsD = meshD.attributeBuffers.at(1).data.data<Vec3f>();
+
+  // Index of the B vertex from each mesh corner
+  uint32_t indexA = rectA.w + rectA.w - 1;
+  uint32_t indexB = rectB.w + 1;
+  uint32_t indexC = rectC.w * (rectC.h - 1) + 1;
+  uint32_t indexD = rectD.w * rectD.h - 1;
+
+  uint32_t Ca = indexA - rectA.w;
+  uint32_t Db = indexB - rectB.w - 1;
+  uint32_t Ac = indexC - 1;
+  uint32_t Bd = indexD;
+
+  Vec3f normal = normalsA[Ca] + normalsB[Db] + normalsC[Ac] + normalsD[Bd];
+  normalsA[Ca] = normal;
+  normalsB[Db] = normal;
+  normalsC[Ac] = normal;
+  normalsD[Bd] = normal;
+}
+
 void TerrainBuilderImpl::constructTerrainPieceAsync(TerrainPiece& piece) const
 {
   // TODO: Magic numbers. Parameterise.
@@ -542,23 +622,49 @@ void TerrainBuilderImpl::constructTerrainPieceAsync(TerrainPiece& piece) const
 
   auto materialHandle = m_renderResourceLoader.loadMaterialAsync(std::move(material));
 
+  std::vector<MeshPtr> meshes(nChunksX * nChunksZ);
+  std::vector<TerrainChunk> chunks(nChunksX * nChunksZ);
+  std::vector<Recti> rects(nChunksX * nChunksZ);
+
   for (int i = 0; i < nChunksX; ++i) {
     for (int j = 0; j < nChunksZ; ++j) {
-      Recti rect{
+      uint32_t index = j * nChunksX + i;
+      auto& rect = rects[index];
+      auto& chunk = chunks[index];
+
+      rect = {
         .x = i * chunkPxW,
         .y = j * chunkPxD,
         .w = i + 1 == nChunksX ? lastChunkPxW : chunkPxW + 1,
         .h = j + 1 == nChunksZ ? lastChunkPxD : chunkPxD + 1,
       };
 
-      float x = (dimensions[0] * rect.x) / (heightMapW - 1);
-      float z = (dimensions[2] * rect.y) / (heightMapD - 1);
-
-      TerrainChunk chunk;
+      // TODO: Multiple terrain LODs
 
       float maxHeightMetres = 0.f;
       auto mesh = constructLandMesh(*heightMapTexture, rect, piece.inverted,
         chunk.heightMap.data, chunk.heightMap.mask, maxHeightMetres);
+
+      if (i > 0) {
+        smoothHorizontalSeam(*meshes[index - 1], rects[index - 1], *mesh, rect);
+      }
+
+      if (j > 0) {
+        smoothVerticalSeam(*meshes[index - nChunksX], rects[index - nChunksX], *mesh, rect);
+      }
+
+      if (i > 0 && j > 0) {
+        uint32_t aIdx = index - 1;
+        uint32_t cIdx = index - nChunksX;
+        uint32_t dIdx = cIdx - 1;
+        smoothCornerSeam(*meshes[aIdx], rects[aIdx], *mesh, rect, *meshes[cIdx], rects[cIdx],
+          *meshes[dIdx], rects[dIdx]);
+      }
+
+      meshes[index] = std::move(mesh);
+
+      float x = (dimensions[0] * rect.x) / (heightMapW - 1);
+      float z = (dimensions[2] * rect.y) / (heightMapD - 1);
 
       chunk.offset = Vec3f{ x, 0.f, z } - dimensions * 0.5f;
       chunk.dimensions[0] = (dimensions[0] * (rect.w - 1)) / (heightMapW - 1);
@@ -569,11 +675,16 @@ void TerrainBuilderImpl::constructTerrainPieceAsync(TerrainPiece& piece) const
       chunk.heightMap.heightPx = rect.h;
       chunk.heightMap.width = chunk.dimensions[0];
       chunk.heightMap.height = chunk.dimensions[2];
+    }
+  }
 
-      // TODO: Multiple terrain LODs
+  for (int i = 0; i < nChunksX; ++i) {
+    for (int j = 0; j < nChunksZ; ++j) {
+      uint32_t index = j * nChunksX + i;
+      auto& chunk = chunks[index];
 
       auto submodel = std::make_unique<Submodel>();
-      submodel->lods = { m_renderResourceLoader.loadMeshAsync(std::move(mesh)) };
+      submodel->lods = { m_renderResourceLoader.loadMeshAsync(std::move(meshes[index])) };
       submodel->material = materialHandle;
 
       auto model = std::make_unique<Model>();
