@@ -251,7 +251,7 @@ void MainWindowImpl::onCanvasResize(wxSizeEvent& e)
   m_core->onCanvasResize(e.GetSize().GetWidth(), e.GetSize().GetHeight());
 
 #ifdef PLATFORM_OSX
-  osxResizeMetalLayer(GetHandle(), e.GetSize().GetWidth(), e.GetSize().GetHeight());
+  osxResizeMetalLayer(m_canvas->GetHandle(), e.GetSize().GetWidth(), e.GetSize().GetHeight());
 #endif
 }
 
