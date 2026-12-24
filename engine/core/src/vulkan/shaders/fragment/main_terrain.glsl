@@ -62,13 +62,13 @@ vec3 computeNormalFromSplats()
 
 void main()
 {
-//#ifdef FEATURE_NORMAL_MAPPING
-//  vec3 tangentSpaceNormal = computeNormalFromSplats();
-//  mat3 tbn = mat3(inTangent, inBitangent, inNormal);
-//  vec3 normal = normalize(tbn * tangentSpaceNormal);
-//#else
+#ifdef FEATURE_NORMAL_MAPPING
+  vec3 tangentSpaceNormal = computeNormalFromSplats();
+  mat3 tbn = mat3(inTangent, inBitangent, inNormal);
+  vec3 normal = normalize(tbn * tangentSpaceNormal);
+#else
   vec3 normal = normalize(inNormal);
-//#endif
+#endif
 
 #ifdef FEATURE_LIGHTING
   vec3 light = computeLight(inWorldPos, normal, material.specular, true);
@@ -81,5 +81,5 @@ void main()
 #else
   vec4 texel = material.colour;
 #endif
-  outColour = vec4(normal, 1);// applyFog(constants.colour * vec4(light, 1) * texel, -inViewPos.z);
+  outColour = applyFog(constants.colour * vec4(light, 1) * texel, -inViewPos.z);
 }

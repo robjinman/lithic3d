@@ -156,6 +156,8 @@ void EditorCoreImpl::goToPosition(const Vec3f& pos)
   camera.setPosition(pos);
 
   positionCursor();
+
+  m_eventEmitter->raise(static_cast<EventId>(Event::CameraMove));
 }
 
 Mat4x4f EditorCoreImpl::getCursorTransform() const
@@ -187,6 +189,8 @@ void EditorCoreImpl::lookAt(EntityId entityId, const Vec3f& dir)
   camera.setDirection(d);
 
   positionCursor();
+
+  m_eventEmitter->raise(static_cast<EventId>(Event::CameraMove));
 }
 
 std::vector<std::string> EditorCoreImpl::listPrefabs() const
@@ -440,6 +444,8 @@ void EditorCoreImpl::onMouseScroll(bool up)
     auto& camera = m_engine->ecs().system<SysRender3d>().camera();
     camera.translate(camera.getDirection().normalise() * distance * delta);
     setCursorDistance(distance - distance * delta);
+
+    m_eventEmitter->raise(static_cast<EventId>(Event::CameraMove));
   }
   else {
     setCursorDistance(distance + distance * delta);
@@ -501,6 +507,8 @@ void EditorCoreImpl::processKeyboardInput()
     auto delta = direction * speed;
 
     camera.translate(delta);
+
+    m_eventEmitter->raise(static_cast<EventId>(Event::CameraMove));
   }
 }
 

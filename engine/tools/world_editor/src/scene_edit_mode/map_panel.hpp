@@ -1,29 +1,20 @@
 #pragma once
 
-#include <lithic3d/lithic3d.hpp>
-#include <wx/wx.h>
+#include <memory>
 
 class EditorCore;
 class SceneEditMode;
+class wxWindow;
 
 class MapPanel
 {
   public:
-    MapPanel(wxWindow* parent, EditorCore& core, SceneEditMode& mode);
+    virtual wxWindow* getWxPtr() = 0;
+    virtual void update() = 0;
 
-    wxWindow* getWxPtr();
-
-  private:
-    EditorCore& m_core;
-    SceneEditMode& m_mode;
-    lithic3d::WorldInfo m_worldInfo;
-    wxPanel* m_panel;
-    int m_tileW = 16;
-    int m_tileH = 16;
-
-    wxImage constructTile(const lithic3d::render::Texture& heightMap);
-    wxImage constructMap();
-    void onClick(wxMouseEvent& e);
+    virtual ~MapPanel() = default;
 };
 
 using MapPanelPtr = std::unique_ptr<MapPanel>;
+
+MapPanelPtr createMapPanel(wxWindow* parent, EditorCore& core, SceneEditMode& mode);

@@ -20,7 +20,8 @@ class EditorCore
   public:
     enum class Event : EventId
     {
-      CursorMove
+      CursorMove,
+      CameraMove
     };
 
     virtual const lithic3d::GameConfig& config() const = 0;

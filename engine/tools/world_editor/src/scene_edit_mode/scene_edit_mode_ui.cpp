@@ -41,6 +41,7 @@ class SceneEditModeUi : public ModeUi
     CursorPanelPtr m_cursorPanel = nullptr;
     MapPanelPtr m_mapPanel = nullptr;
     EventHandle m_onAddOrRemoveEntity;
+    EventHandle m_onCameraMove;
 
     void populatePrefabs();
     void populateEntities();
@@ -89,7 +90,9 @@ SceneEditModeUi::SceneEditModeUi(const Panels& panels, EditorCore& editorCore)
   m_onAddOrRemoveEntity = m_mode->listen(SceneEditMode::Event::AddOrRemoveEntity,
     [this]() { populateEntities(); });
 
-  m_mapPanel = std::make_unique<MapPanel>(m_rightSidebarContent, m_core, *m_mode);
+  m_onCameraMove = m_core.listen(EditorCore::Event::CameraMove, [this]() { m_mapPanel->update(); });
+
+  m_mapPanel = createMapPanel(m_rightSidebarContent, m_core, *m_mode);
 
   vbox->Add(m_mapPanel->getWxPtr(), wxSizerFlags(1).Expand());
   vbox->Add(m_notebook, wxSizerFlags(1).Expand());
