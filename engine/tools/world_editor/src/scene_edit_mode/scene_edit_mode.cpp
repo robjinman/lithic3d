@@ -42,9 +42,14 @@ struct SliceState
   bool dirty = false;
 };
 
+struct CellState
+{
+  std::array<SliceState, 6> slices;
+};
+
 struct WorldState
 {
-  std::map<Vec3i, SliceState> slices;
+  std::map<Vec2i, CellState> cells;
 };
 
 enum class State
@@ -77,6 +82,8 @@ class SceneEditModeImpl : public SceneEditMode
     std::vector<EntityIdAndType> getEntities() const override;
     void setActivePrefab(const std::string& name) override;
     const std::string& getActivePrefab() const override;
+
+    std::vector<WorldCell> loadedCells() const override;
 
     void selectEntity(EntityId id) override;
     EntityId selectedEntity() const override;
@@ -198,6 +205,30 @@ Vec2i SceneEditModeImpl::cellFromPosition(const Vec3f& pos) const
   };
 }
 
+std::vector<WorldCell> SceneEditModeImpl::loadedCells() const
+{
+  auto hasDirtySlices = [](const CellState& cell) {
+    for (auto& slice : cell.slices) {
+      if (slice.dirty) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  std::vector<WorldCell> cells;
+
+  for (auto& entry : m_worldState.cells) {
+    cells.push_back(WorldCell{
+      .x = entry.first[0],
+      .z = entry.first[1],
+      .dirty = hasDirtySlices(entry.second)
+    });
+  }
+
+  return cells;
+}
+
 // TODO: Move to TerrainBuilder or WorldLoader?
 float SceneEditModeImpl::elevationAtPoint(float x, float z) const
 {
@@ -205,8 +236,7 @@ float SceneEditModeImpl::elevationAtPoint(float x, float z) const
 
   auto cell = cellFromPosition({ x, 0.f, z });
 
-  Vec3i cellSliceIndex{ cell[0], cell[1], 0 };
-  auto cellSliceId = m_worldState.slices.at(cellSliceIndex).handle.id();
+  auto cellSliceId = m_worldState.cells.at(cell).slices[0].handle.id();
   auto terrainRegionId = worldLoader.getTerrain(cellSliceId).id();
   assert(terrainRegionId != NULL_RESOURCE_ID);
 
@@ -246,8 +276,7 @@ void SceneEditModeImpl::goToPosition(float x, float z)
 
   auto cell = cellFromPosition({ x, 0.f, z });
 
-  Vec3i cellSliceIndex{ cell[0], cell[1], 0 };
-  if (!m_worldState.slices.contains(cellSliceIndex)) {
+  if (!m_worldState.cells.contains(cell)) {
     loadCell({ x, 0.f, z });
   }
 
@@ -266,11 +295,13 @@ std::vector<EntityIdAndType> SceneEditModeImpl::getEntities() const
 {
   std::vector<EntityIdAndType> entities;
 
-  for (auto& i : m_worldState.slices) {
-    auto& slice = i.second;
+  for (auto& i : m_worldState.cells) {
+    auto& cell = i.second;
 
-    for (auto& entity : slice.entities) {
-      entities.push_back({ entity.id, entity.type });
+    for (auto& slice : cell.slices) {
+      for (auto& entity : slice.entities) {
+        entities.push_back({ entity.id, entity.type });
+      }
     }
   }
 
@@ -287,8 +318,7 @@ void SceneEditModeImpl::onKeyDown(KeyboardKey key)
     case KeyboardKey::R: {
       auto& camera = m_core.engine().ecs().system<SysRender3d>().camera();
       Vec2i cell = cellFromPosition(camera.getPosition());
-      Vec3i slice{ cell[0], cell[1], 0 };
-      auto sliceId = m_worldState.slices.at(slice).handle.id();
+      auto sliceId = m_worldState.cells.at(cell).slices[0].handle.id();
       m_core.engine().worldLoader().reloadTerrain(sliceId);
 
       break;
@@ -398,7 +428,7 @@ void SceneEditModeImpl::instantiateActivePrefab()
   auto cell = cellFromPosition(pos);
 
   int sliceIdx = 1; // TODO
-  auto& slice = m_worldState.slices[{ cell[0], cell[1], sliceIdx }];
+  auto& slice = m_worldState.cells[cell].slices[sliceIdx];
   assert(slice.handle.id() != NULL_RESOURCE_ID);
   EntityInfo info;
   info.id = factory.constructEntity(m_core.engine().worldGrid().root(), m_cursorEntityType,
@@ -409,6 +439,7 @@ void SceneEditModeImpl::instantiateActivePrefab()
   slice.dirty = true;
 
   m_eventEmitter->raise(static_cast<EventId>(Event::AddOrRemoveEntity));
+  m_eventEmitter->raise(static_cast<EventId>(Event::CellStateChange));
 }
 
 void SceneEditModeImpl::selectEntity(EntityId id)
@@ -529,21 +560,27 @@ void SceneEditModeImpl::applyCurrentTransformToEntity()
   Vec3f pos = getTranslation(transform);
   auto cell = cellFromPosition(pos);
 
+  bool stateChanged = false;
   bool found = false;
   for (int sliceIdx = 0; sliceIdx < 6; ++sliceIdx) {
-    auto& slice = m_worldState.slices[{ cell[0], cell[1], sliceIdx }];
+    auto& slice = m_worldState.cells[cell].slices[sliceIdx];
 
     auto i = std::find_if(slice.entities.begin(), slice.entities.end(),
       [this](const EntityInfo& info) { return info.id == m_selectedEntityId; });
 
     if (i != slice.entities.end()) {
       i->changedFromPrefab[Systems::Spatial] = true;
+      stateChanged = !slice.dirty; // Was clean, now dirty
       slice.dirty = true;
       found = true;
     }
   }
 
   ASSERT(found, "Error applying transform; Entity not found on world slice");
+
+  if (stateChanged) {
+    m_eventEmitter->raise(static_cast<EventId>(Event::CellStateChange));
+  }
 }
 
 void SceneEditModeImpl::cancelCurrentEntityTransform()
@@ -566,15 +603,26 @@ void SceneEditModeImpl::saveChanges()
 {
   std::map<std::string, EntityId> prefabs;
 
-  for (auto& [ index, slice ] : m_worldState.slices) {
-    if (slice.dirty) {
-      saveChangesToSlice(index, slice, prefabs);
-      slice.dirty = false;
+  bool didSave = false;
+
+  for (auto& [ index, cell ] : m_worldState.cells) {
+    for (int i = 0; i < 6; ++i) {
+      auto& slice = cell.slices[i];
+
+      if (slice.dirty) {
+        saveChangesToSlice({ index[0], index[1], i }, slice, prefabs);
+        slice.dirty = false;
+        didSave = true;
+      }
     }
   }
 
   for (auto& entry : prefabs) {
     m_core.engine().eventSystem().raiseEvent(ERequestDeletion{entry.second});
+  }
+
+  if (didSave) {
+    m_eventEmitter->raise(static_cast<EventId>(Event::CellStateChange));
   }
 }
 
@@ -729,12 +777,17 @@ void SceneEditModeImpl::loadCell(const Vec3f& pos)
   auto& worldLoader = m_core.engine().worldLoader();
 
   auto cell = cellFromPosition(pos);
+
+  auto [ it, success ] = m_worldState.cells.insert_or_assign(cell, CellState{});
+  assert(success);
+  auto& cellState = it->second;
+
   for (int i = 0; i < 6; ++i) {
     auto slice = worldLoader.loadCellSliceAsync(cell[0], cell[1], i).wait();
-
-    m_worldState.slices.insert_or_assign({ cell[0], cell[1], i }, SliceState{slice,
-      worldLoader.createEntities(slice.id()), false});
+    cellState.slices[i] = SliceState{slice, worldLoader.createEntities(slice.id()), false};
   }
+
+  m_eventEmitter->raise(static_cast<EventId>(Event::CellStateChange));
 }
 
 void SceneEditModeImpl::loadCurrentCell()

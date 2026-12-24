@@ -9,6 +9,13 @@ struct EntityIdAndType
   std::string type;
 };
 
+struct WorldCell
+{
+  uint32_t x = 0;
+  uint32_t z = 0;
+  bool dirty = false;
+};
+
 class SceneEditMode
 {
   public:
@@ -16,7 +23,8 @@ class SceneEditMode
     {
       AddOrRemoveEntity,
       EntitySelect,
-      PrefabSelect
+      PrefabSelect,
+      CellStateChange
     };
 
     virtual void activate() = 0;
@@ -27,6 +35,8 @@ class SceneEditMode
     virtual std::vector<EntityIdAndType> getEntities() const = 0;
     virtual void setActivePrefab(const std::string& name) = 0;
     virtual const std::string& getActivePrefab() const = 0;
+
+    virtual std::vector<WorldCell> loadedCells() const = 0;
 
     virtual void selectEntity(lithic3d::EntityId id) = 0;
     virtual lithic3d::EntityId selectedEntity() const = 0;

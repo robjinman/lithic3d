@@ -42,6 +42,8 @@ class SceneEditModeUi : public ModeUi
     MapPanelPtr m_mapPanel = nullptr;
     EventHandle m_onAddOrRemoveEntity;
     EventHandle m_onCameraMove;
+    EventHandle m_onCellLoad;
+    EventHandle m_onCellUnload;
 
     void populatePrefabs();
     void populateEntities();
@@ -90,7 +92,11 @@ SceneEditModeUi::SceneEditModeUi(const Panels& panels, EditorCore& editorCore)
   m_onAddOrRemoveEntity = m_mode->listen(SceneEditMode::Event::AddOrRemoveEntity,
     [this]() { populateEntities(); });
 
-  m_onCameraMove = m_core.listen(EditorCore::Event::CameraMove, [this]() { m_mapPanel->update(); });
+  m_onCellLoad = m_mode->listen(SceneEditMode::Event::CellStateChange,
+    [this]() { m_mapPanel->update(); });
+
+  m_onCameraMove = m_core.listen(EditorCore::Event::CameraMove,
+    [this]() { m_mapPanel->update(); });
 
   m_mapPanel = createMapPanel(m_rightSidebarContent, m_core, *m_mode);
 

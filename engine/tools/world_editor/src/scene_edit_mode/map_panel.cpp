@@ -49,6 +49,8 @@ class MapPanelImpl : public MapPanel
     void updateWorldMap(const Vec3f& cameraPos);
     void updateLocalMap(const Vec3f& cameraPos);
     Vec2i mapSizePx() const;
+    void renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& cameraPos);
+    void renderLoadedCellsOnWorldMap(wxBitmap& bitmap, const std::vector<WorldCell>& cells);
 };
 
 MapPanelImpl::MapPanelImpl(wxWindow* parent, EditorCore& core, SceneEditMode& mode)
@@ -202,7 +204,7 @@ void MapPanelImpl::constructLocalMap()
   m_localMap->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { onClickLocal(e); });
 }
 
-void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos)
+void MapPanelImpl::renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& cameraPos)
 {
   float worldW = m_worldInfo.gridWidth * m_worldInfo.cellWidth;
   float worldH = m_worldInfo.gridHeight * m_worldInfo.cellHeight;
@@ -216,17 +218,25 @@ void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos)
   float xPx = mapWPx * xWorld / worldW;
   float zPx = mapHPx * zWorld / worldH;
 
-  wxImage image = m_worldMapBaseImage.Copy();
-  wxBitmap bitmap = image;
-
   wxMemoryDC dc{bitmap};
   dc.SetPen(wxPen(wxColour{255, 255, 0}, 1));
   dc.SetBrush(wxBrush(wxColour{255, 0, 0}));
   dc.DrawCircle(static_cast<wxCoord>(xPx), static_cast<wxCoord>(zPx), 3);
 
-  m_worldMap->SetBitmap(bitmap);
-
   dc.SelectObject(wxNullBitmap);
+}
+
+void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos)
+{
+  auto cells = m_mode.loadedCells();
+
+  wxImage image = m_worldMapBaseImage.Copy();
+  wxBitmap bitmap = image;
+
+  renderLoadedCellsOnWorldMap(bitmap, cells);
+  renderPositionOnWorldMap(bitmap, cameraPos);
+
+  m_worldMap->SetBitmap(bitmap);
 }
 
 void MapPanelImpl::updateLocalMap(const Vec3f& cameraPos)
@@ -278,6 +288,29 @@ void MapPanelImpl::update()
 
   updateWorldMap(cameraPos);
   updateLocalMap(cameraPos);
+}
+
+void MapPanelImpl::renderLoadedCellsOnWorldMap(wxBitmap& bitmap,
+  const std::vector<WorldCell>& cells)
+{
+  wxMemoryDC dc{bitmap};
+  dc.SetBrush(wxBrush(wxColour{0, 0, 0}, wxBrushStyle::wxBRUSHSTYLE_TRANSPARENT));
+
+  for (auto& cell : cells) {
+    int xPx = cell.x * m_tileW;
+    int zPx = cell.z * m_tileH;
+
+    if (cell.dirty) {
+      dc.SetPen(wxPen(wxColour{255, 0, 0}, 1));
+    }
+    else {
+      dc.SetPen(wxPen(wxColour{255, 255, 255}, 1));
+    }
+
+    dc.DrawRectangle(xPx, zPx, m_tileW, m_tileH);
+  }
+
+  dc.SelectObject(wxNullBitmap);
 }
 
 wxWindow* MapPanelImpl::getWxPtr()
