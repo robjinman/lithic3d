@@ -22,8 +22,8 @@ namespace
 
 // Copies cell (cellX, cellY) of size (cellW, cellH) into destination buffer. Cells overlap by 1
 // pixel in each direction, so destination buffer should be of size (cellW + 1, cellH + 1).
-void copyRegion(const unsigned char* src, int srcW, int srcH, int cellX, int cellY, int cellW,
-  int cellH, int channels, unsigned char* dest)
+void copyRegion(const unsigned char* src, int srcW, int cellX, int cellY, int cellW, int cellH,
+  int channels, unsigned char* dest)
 {
   int srcStride = srcW * channels;
   int destStride = (cellW + 1) * channels;
@@ -78,10 +78,9 @@ void partitionHeightMap(const fs::path& filePath, uint32_t cellsX, uint32_t cell
 
   for (int j = 0; j < cellsY; ++j) {
     for (int i = 0; i < cellsX; ++i) {
-      std::vector<unsigned char> cellData;
-      cellData.resize((cellW + 1) * (cellH + 1) * channels);
+      std::vector<unsigned char> cellData((cellW + 1) * (cellH + 1) * channels, 1u);
 
-      copyRegion(data, width, height, i, j, cellW, cellH, channels, cellData.data());
+      copyRegion(data, width, i, j, cellW, cellH, channels, cellData.data());
 
       ss.str("");
       ss << std::setw(3) << std::setfill('0') << i << std::setw(3) << std::setfill('0') << j;
