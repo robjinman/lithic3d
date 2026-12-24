@@ -4,6 +4,7 @@
 #include <wx/wx.h>
 #include <wx/bitmap.h>
 #include <wx/generic/statbmpg.h>
+#include <wx/notebook.h>
 
 using namespace lithic3d;
 
@@ -29,15 +30,25 @@ class MapPanelImpl : public MapPanel
     EditorCore& m_core;
     SceneEditMode& m_mode;
     lithic3d::WorldInfo m_worldInfo;
+    wxNotebook* m_notebook;
     wxPanel* m_panel;
     int m_tileW = 16;
     int m_tileH = 16;
-    wxImage m_baseImage;
-    wxGenericStaticBitmap* m_bitmap;
+    wxImage m_worldMapBaseImage;
+    wxImage m_localMapBaseImage;
+    wxGenericStaticBitmap* m_worldMap;
+    wxGenericStaticBitmap* m_localMap;
+    Vec2i m_currentCell;
 
+    Vec2i cellFromPosition(const Vec3f& pos) const;
     wxImage constructTile(const lithic3d::render::Texture& heightMap);
-    void constructMap();
-    void onClick(wxMouseEvent& e);
+    void constructWorldMap();
+    void constructLocalMap();
+    void onClickWorld(wxMouseEvent& e);
+    void onClickLocal(wxMouseEvent& e);
+    void updateWorldMap(const Vec3f& cameraPos);
+    void updateLocalMap(const Vec3f& cameraPos);
+    Vec2i mapSizePx() const;
 };
 
 MapPanelImpl::MapPanelImpl(wxWindow* parent, EditorCore& core, SceneEditMode& mode)
@@ -46,23 +57,43 @@ MapPanelImpl::MapPanelImpl(wxWindow* parent, EditorCore& core, SceneEditMode& mo
 {
   m_panel = new wxPanel(parent, wxID_ANY);
 
-  auto vbox = new wxBoxSizer(wxVERTICAL);
-
   m_worldInfo = m_core.engine().worldLoader().worldInfo();
 
-  constructMap();
-  m_bitmap = new wxGenericStaticBitmap(m_panel, wxID_ANY, m_baseImage);
+  m_notebook = new wxNotebook(m_panel, wxID_ANY);
 
-  m_bitmap->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { onClick(e); });
+  constructWorldMap();
+  constructLocalMap();
 
-  vbox->Add(m_bitmap);
+  m_notebook->AddPage(m_worldMap, "World");
+  m_notebook->AddPage(m_localMap, "Local");
 
+  auto vbox = new wxBoxSizer(wxVERTICAL);
+  vbox->Add(m_notebook);
   m_panel->SetSizer(vbox);
 
   update();
 }
 
-void MapPanelImpl::onClick(wxMouseEvent& e)
+Vec2i MapPanelImpl::mapSizePx() const
+{
+  return {
+    static_cast<int>(m_worldInfo.gridWidth * m_tileW),
+    static_cast<int>(m_worldInfo.gridHeight * m_tileH)
+  };
+}
+
+Vec2i MapPanelImpl::cellFromPosition(const Vec3f& pos) const
+{
+  float cellW = metresToWorldUnits(m_worldInfo.cellWidth);
+  float cellH = metresToWorldUnits(m_worldInfo.cellHeight);
+
+  return {
+    static_cast<int>(pos[0] / cellW),
+    static_cast<int>(pos[2] / cellH)
+  };
+}
+
+void MapPanelImpl::onClickWorld(wxMouseEvent& e)
 {
   float worldW = m_worldInfo.gridWidth * m_worldInfo.cellWidth;
   float worldH = m_worldInfo.gridHeight * m_worldInfo.cellHeight;
@@ -75,6 +106,27 @@ void MapPanelImpl::onClick(wxMouseEvent& e)
 
   float x = metresToWorldUnits(worldW * xPx / mapWPx);
   float z = metresToWorldUnits(worldH * zPx / mapHPx);
+
+  m_mode.goToPosition(x, z);
+}
+
+void MapPanelImpl::onClickLocal(wxMouseEvent& e)
+{
+  auto& sysRender3d = m_core.engine().ecs().system<SysRender3d>();
+  auto& cameraPos = sysRender3d.camera().getPosition();
+
+  auto cell = cellFromPosition(cameraPos);
+
+  float cellX = cell[0] * m_worldInfo.cellWidth;
+  float cellZ = cell[1] * m_worldInfo.cellHeight;
+
+  auto mapSize = mapSizePx();
+
+  float xPx = e.GetPosition().x;
+  float zPx = e.GetPosition().y;
+
+  float x = metresToWorldUnits(cellX + m_worldInfo.cellWidth * xPx / mapSize[0]);
+  float z = metresToWorldUnits(cellZ + m_worldInfo.cellHeight * zPx / mapSize[1]);
 
   m_mode.goToPosition(x, z);
 }
@@ -112,12 +164,13 @@ wxImage MapPanelImpl::constructTile(const render::Texture& heightMap)
   return wxImage{w, h, rgbData, false};
 }
 
-void MapPanelImpl::constructMap()
+void MapPanelImpl::constructWorldMap()
 {
   int w = m_worldInfo.gridWidth;
   int h = m_worldInfo.gridHeight;
 
-  m_baseImage = wxImage{w * m_tileW, h * m_tileH};
+  auto mapSize = mapSizePx();
+  m_worldMapBaseImage = wxImage{mapSize[0], mapSize[1]};
 
   for (int j = 0; j < h; ++j) {
     for (int i = 0; i < w; ++i) {
@@ -126,19 +179,31 @@ void MapPanelImpl::constructMap()
       auto pngData = m_core.engine().dataPaths().worldsDir->readFile(cellPath / "height_map.png");
       auto heightMap = render::loadGreyscalePngTexture(pngData);
 
+      // Technically, we should ignore the last row/column as height map tiles overlap by 1 pixel
+      // in both directions, but after scaling down this is not noticeable
+
       auto tile = constructTile(*heightMap);
       tile = tile.Rescale(wxSize{m_tileW, m_tileH});
 
-      m_baseImage.Paste(tile, i * m_tileW, j * m_tileH);
+      m_worldMapBaseImage.Paste(tile, i * m_tileW, j * m_tileH);
     }
   }
+
+  m_worldMap = new wxGenericStaticBitmap(m_notebook, wxID_ANY, m_worldMapBaseImage);
+  m_worldMap->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { onClickWorld(e); });
 }
 
-void MapPanelImpl::update()
+void MapPanelImpl::constructLocalMap()
 {
-  auto& sysRender3d = m_core.engine().ecs().system<SysRender3d>();
-  auto& cameraPos = sysRender3d.camera().getPosition();
+  auto mapSize = mapSizePx();
+  m_localMapBaseImage = wxImage{mapSize[0], mapSize[1]};
 
+  m_localMap = new wxGenericStaticBitmap(m_notebook, wxID_ANY, m_localMapBaseImage);
+  m_localMap->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { onClickLocal(e); });
+}
+
+void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos)
+{
   float worldW = m_worldInfo.gridWidth * m_worldInfo.cellWidth;
   float worldH = m_worldInfo.gridHeight * m_worldInfo.cellHeight;
 
@@ -151,7 +216,7 @@ void MapPanelImpl::update()
   float xPx = mapWPx * xWorld / worldW;
   float zPx = mapHPx * zWorld / worldH;
 
-  wxImage image = m_baseImage.Copy();
+  wxImage image = m_worldMapBaseImage.Copy();
   wxBitmap bitmap = image;
 
   wxMemoryDC dc{bitmap};
@@ -159,9 +224,60 @@ void MapPanelImpl::update()
   dc.SetBrush(wxBrush(wxColour{255, 0, 0}));
   dc.DrawCircle(static_cast<wxCoord>(xPx), static_cast<wxCoord>(zPx), 3);
 
-  m_bitmap->SetBitmap(bitmap);
+  m_worldMap->SetBitmap(bitmap);
 
   dc.SelectObject(wxNullBitmap);
+}
+
+void MapPanelImpl::updateLocalMap(const Vec3f& cameraPos)
+{
+  auto cell = cellFromPosition(cameraPos);
+  auto mapSize = mapSizePx();
+
+  if (m_currentCell != cell) {
+    auto cellPath = std::filesystem::path{"world"} / cellName(cell[0], cell[1]);
+
+    auto pngData = m_core.engine().dataPaths().worldsDir->readFile(cellPath / "height_map.png");
+    auto heightMap = render::loadGreyscalePngTexture(pngData);
+
+    m_localMapBaseImage = constructTile(*heightMap);
+    m_localMapBaseImage = m_localMapBaseImage.Rescale(wxSize{mapSize[0], mapSize[1]});
+
+    m_currentCell = cell;
+  }
+
+  wxImage image = m_localMapBaseImage.Copy();
+  wxBitmap bitmap = image;
+
+  float xWorld = worldUnitsToMetres(cameraPos[0]);
+  float zWorld = worldUnitsToMetres(cameraPos[2]);
+
+  float cellX = cell[0] * m_worldInfo.cellWidth;
+  float cellZ = cell[1] * m_worldInfo.cellHeight;
+
+  float dx = (xWorld - cellX) / m_worldInfo.cellWidth;
+  float dz = (zWorld - cellZ) / m_worldInfo.cellHeight;
+
+  float xPx = dx * mapSize[0];
+  float zPx = dz * mapSize[1];
+
+  wxMemoryDC dc{bitmap};
+  dc.SetPen(wxPen(wxColour{255, 255, 0}, 1));
+  dc.SetBrush(wxBrush(wxColour{255, 0, 0}));
+  dc.DrawCircle(static_cast<wxCoord>(xPx), static_cast<wxCoord>(zPx), 3);
+
+  m_localMap->SetBitmap(bitmap);
+
+  dc.SelectObject(wxNullBitmap);
+}
+
+void MapPanelImpl::update()
+{
+  auto& sysRender3d = m_core.engine().ecs().system<SysRender3d>();
+  auto& cameraPos = sysRender3d.camera().getPosition();
+
+  updateWorldMap(cameraPos);
+  updateLocalMap(cameraPos);
 }
 
 wxWindow* MapPanelImpl::getWxPtr()
