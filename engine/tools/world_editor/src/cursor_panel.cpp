@@ -208,7 +208,7 @@ void CursorPanelImpl::onCursorMove()
 
 void CursorPanelImpl::onDistanceChange(wxEvent& e)
 {
-  auto event = dynamic_cast<wxSpinDoubleEvent&>(e);
+  auto& event = dynamic_cast<wxSpinDoubleEvent&>(e);
 
   m_onCursorMove.reset();
   m_core.setCursorDistance(metresToWorldUnits(event.GetValue()));

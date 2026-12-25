@@ -503,6 +503,7 @@ void EntityEditModeImpl::setActivePrefab(const std::string& prefab)
 
   if (m_renderedAabbId != NULL_ENTITY_ID) {
     m_core.engine().eventSystem().raiseEvent(ERequestDeletion{m_renderedAabbId});
+    m_renderedAabbId = NULL_ENTITY_ID;
   }
 
   auto getShapeFromComponent = [&sysCollision, &componentStore](EntityId id) -> ShapePtr {

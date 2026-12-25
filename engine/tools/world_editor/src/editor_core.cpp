@@ -38,6 +38,8 @@ class EditorCoreImpl : public EditorCore
     void displaceCursor(Vec2f dir) override;
     void recentreCursor() override;
 
+    void setGridSize(float size) override;
+
     void lookAt(EntityId entityId, const Vec3f& dir) override;
     void goToPosition(const Vec3f& pos) override;
 
@@ -122,6 +124,11 @@ void EditorCoreImpl::cleanUp()
 EventHandle EditorCoreImpl::listen(Event event, const EventHandler& handler)
 {
   return m_eventEmitter->subscribe(static_cast<EventId>(event), handler);
+}
+
+void EditorCoreImpl::setGridSize(float size)
+{
+  // TODO
 }
 
 void EditorCoreImpl::hideCursor()

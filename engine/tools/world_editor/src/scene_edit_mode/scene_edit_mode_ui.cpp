@@ -2,6 +2,7 @@
 #include "mode_ui.hpp"
 #include "editor_core.hpp"
 #include "cursor_panel.hpp"
+#include "grid_panel.hpp"
 #include "map_panel.hpp"
 #include <wx/wx.h>
 #include <wx/notebook.h>
@@ -34,11 +35,13 @@ class SceneEditModeUi : public ModeUi
     Panels m_panels;
     SceneEditModePtr m_mode;
     EditorCore& m_core;
+    wxPanel* m_leftSidebarContent = nullptr;
     wxPanel* m_rightSidebarContent = nullptr;
     wxNotebook* m_notebook = nullptr;
     wxListBox* m_lstPrefabs = nullptr;
     wxListView* m_lstEntities = nullptr;
     CursorPanelPtr m_cursorPanel = nullptr;
+    GridPanelPtr m_gridPanel = nullptr;
     MapPanelPtr m_mapPanel = nullptr;
     EventHandle m_onAddOrRemoveEntity;
     EventHandle m_onCameraMove;
@@ -59,8 +62,12 @@ SceneEditModeUi::SceneEditModeUi(const Panels& panels, EditorCore& editorCore)
 {
   m_mode = createSceneEditMode(m_core);
 
-  m_cursorPanel = createCursorPanel(m_panels.leftSidebar, m_core);
-  m_cursorPanel->getWxPtr()->Hide();
+  m_leftSidebarContent = new wxPanel(m_panels.leftSidebar, wxID_ANY);
+  m_leftSidebarContent->Hide();
+
+  auto leftVbox = new wxBoxSizer(wxVERTICAL);
+
+  m_cursorPanel = createCursorPanel(m_leftSidebarContent, m_core);
 
   m_cursorPanel->getWxPtr()->Bind(ECancelActiveTransform,
     [this](wxEvent&) { m_mode->cancelTransform(); });
@@ -68,10 +75,17 @@ SceneEditModeUi::SceneEditModeUi(const Panels& panels, EditorCore& editorCore)
   m_cursorPanel->getWxPtr()->Bind(EApplyActiveTransform,
     [this](wxEvent&) { m_mode->applyTransform(); });
 
+  m_gridPanel = createGridPanel(m_leftSidebarContent, m_core);
+
+  leftVbox->Add(m_cursorPanel->getWxPtr(), wxSizerFlags(1).Expand());
+  leftVbox->Add(m_gridPanel->getWxPtr(), wxSizerFlags(1).Expand());
+
+  m_leftSidebarContent->SetSizer(leftVbox);
+
   m_rightSidebarContent = new wxPanel(m_panels.rightSidebar, wxID_ANY);
   m_rightSidebarContent->Hide();
 
-  auto vbox = new wxBoxSizer(wxVERTICAL);
+  auto rightVbox = new wxBoxSizer(wxVERTICAL);
 
   m_notebook = new wxNotebook(m_rightSidebarContent, wxID_ANY);
 
@@ -100,10 +114,10 @@ SceneEditModeUi::SceneEditModeUi(const Panels& panels, EditorCore& editorCore)
 
   m_mapPanel = createMapPanel(m_rightSidebarContent, m_core, *m_mode);
 
-  vbox->Add(m_mapPanel->getWxPtr(), wxSizerFlags(1).Expand());
-  vbox->Add(m_notebook, wxSizerFlags(1).Expand());
+  rightVbox->Add(m_mapPanel->getWxPtr(), wxSizerFlags(1).Expand());
+  rightVbox->Add(m_notebook, wxSizerFlags(1).Expand());
 
-  m_rightSidebarContent->SetSizer(vbox);
+  m_rightSidebarContent->SetSizer(rightVbox);
 
   populatePrefabs();
   populateEntities();
@@ -222,9 +236,8 @@ void SceneEditModeUi::activate()
   m_rightSidebarContent->Show();    // TODO: Is hide/show necessary?
   m_panels.rightSidebar->Layout();
 
-  m_panels.leftSidebar->GetSizer()->Add(m_cursorPanel->getWxPtr(),
-    wxSizerFlags(1).Expand().Border(wxALL, 10));
-  m_cursorPanel->getWxPtr()->Show();
+  m_panels.leftSidebar->GetSizer()->Add(m_leftSidebarContent, wxSizerFlags(1).Expand());
+  m_leftSidebarContent->Show();
   m_panels.leftSidebar->Layout();
 
   m_mode->activate();
@@ -237,7 +250,7 @@ void SceneEditModeUi::deactivate()
   m_rightSidebarContent->Hide();
   m_panels.rightSidebar->GetSizer()->Remove(0);
 
-  m_cursorPanel->getWxPtr()->Hide();
+  m_leftSidebarContent->Hide();
   m_panels.leftSidebar->GetSizer()->Remove(0);
 }
 

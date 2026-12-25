@@ -5,6 +5,7 @@
 #include "editor_core.hpp"
 #include "tools.hpp"
 #include "cursor_panel.hpp"
+#include "grid_panel.hpp"
 #include <lithic3d/lithic3d.hpp>
 #include <wx/wx.h>
 
@@ -38,6 +39,8 @@ class EntityEditModeUi : public ModeUi
 
     ComponentsPanelPtr m_componentsPanel;
     CursorPanelPtr m_cursorPanel;
+    GridPanelPtr m_gridPanel;
+    wxPanel* m_leftSidebarContent = nullptr;
     wxPanel* m_rightSidebarContent = nullptr;
     wxListBox* m_lstPrefabs = nullptr;
     wxListBox* m_lstEntities = nullptr;
@@ -55,8 +58,12 @@ EntityEditModeUi::EntityEditModeUi(const Panels& panels, EditorCore& core)
 {
   m_mode = createEntityEditMode(m_core);
 
-  m_cursorPanel = createCursorPanel(m_panels.leftSidebar, m_core);
-  m_cursorPanel->getWxPtr()->Hide();
+  m_leftSidebarContent = new wxPanel(m_panels.leftSidebar, wxID_ANY);
+  m_leftSidebarContent->Hide();
+
+  auto leftVbox = new wxBoxSizer(wxVERTICAL);
+
+  m_cursorPanel = createCursorPanel(m_leftSidebarContent, m_core);
 
   m_cursorPanel->getWxPtr()->Bind(ECancelActiveTransform,
     [this](wxEvent&) { m_mode->cancelTransform(); });
@@ -64,9 +71,16 @@ EntityEditModeUi::EntityEditModeUi(const Panels& panels, EditorCore& core)
   m_cursorPanel->getWxPtr()->Bind(EApplyActiveTransform,
     [this](wxEvent&) { onApplyActiveTransform(); });
 
+  m_gridPanel = createGridPanel(m_leftSidebarContent, m_core);
+
+  leftVbox->Add(m_cursorPanel->getWxPtr(), wxSizerFlags(1).Expand());
+  leftVbox->Add(m_gridPanel->getWxPtr(), wxSizerFlags(1).Expand());
+
+  m_leftSidebarContent->SetSizer(leftVbox);
+
   m_rightSidebarContent = new wxPanel(m_panels.rightSidebar, wxID_ANY);
   m_rightSidebarContent->Hide();
-  auto vbox = new wxBoxSizer(wxVERTICAL);
+  auto rightVbox = new wxBoxSizer(wxVERTICAL);
 
   auto notebook = new wxNotebook(m_rightSidebarContent, wxID_ANY);
 
@@ -76,15 +90,15 @@ EntityEditModeUi::EntityEditModeUi(const Panels& panels, EditorCore& core)
   notebook->AddPage(m_lstPrefabs, "Prefabs");
   notebook->AddPage(m_lstEntities, "Scene");
 
-  vbox->Add(notebook, wxSizerFlags(1).Expand());
+  rightVbox->Add(notebook, wxSizerFlags(1).Expand());
 
   auto staticBoxSizer = new wxStaticBoxSizer(wxVERTICAL, m_rightSidebarContent, "Components");
   m_componentsPanel = createComponentsPanel(staticBoxSizer->GetStaticBox(), m_core, *m_mode);
   staticBoxSizer->Add(m_componentsPanel->getWxPtr(), wxSizerFlags(1).Expand());
 
-  vbox->Add(staticBoxSizer, wxSizerFlags(1).Expand());
+  rightVbox->Add(staticBoxSizer, wxSizerFlags(1).Expand());
 
-  m_rightSidebarContent->SetSizer(vbox);
+  m_rightSidebarContent->SetSizer(rightVbox);
 
   m_lstPrefabs->Bind(wxEVT_COMMAND_LISTBOX_SELECTED, [this](wxEvent&) { onPrefabSelection(); });
   m_lstEntities->Bind(wxEVT_COMMAND_LISTBOX_SELECTED, [this](wxEvent&) { onInstanceSelection(); });
@@ -125,9 +139,8 @@ void EntityEditModeUi::activate()
   m_rightSidebarContent->Show();    // TODO: Is hide/show necessary?
   m_panels.rightSidebar->Layout();
 
-  m_panels.leftSidebar->GetSizer()->Add(m_cursorPanel->getWxPtr(),
-    wxSizerFlags(1).Expand().Border(wxALL, 10));
-  m_cursorPanel->getWxPtr()->Show();
+  m_panels.leftSidebar->GetSizer()->Add(m_leftSidebarContent, wxSizerFlags(1).Expand());
+  m_leftSidebarContent->Show();
   m_panels.leftSidebar->Layout();
 
   m_mode->activate();
@@ -140,7 +153,7 @@ void EntityEditModeUi::deactivate()
   m_rightSidebarContent->Hide();
   m_panels.rightSidebar->GetSizer()->Remove(0);
 
-  m_cursorPanel->getWxPtr()->Hide();
+  m_leftSidebarContent->Hide();
   m_panels.leftSidebar->GetSizer()->Remove(0);
 }
 
