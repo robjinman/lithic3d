@@ -49,7 +49,7 @@ struct CellState
 
 struct WorldState
 {
-  std::map<Vec2i, CellState> cells;
+  std::map<Vec2u, CellState> cells;
 };
 
 enum class State
@@ -109,12 +109,12 @@ class SceneEditModeImpl : public SceneEditMode
   private:
     void positionCursorEntity();
     Vec2i cellFromPosition(const Vec3f& pos) const;
-    void saveChangesToSlice(const Vec3f& index, const SliceState& slice,
+    void saveChangesToSlice(const Vec3u& index, const SliceState& slice,
       std::map<std::string, EntityId>&);
     XmlNodePtr writeEntitiesXml(const SliceState& slice, std::map<std::string, EntityId>& prefabs);
     XmlNodePtr writeTerrainXml(const SliceState& slice);
-    void loadCell(const Vec3f& pos);
-    void loadCurrentCell();
+    void loadCell(Vec2i cell);
+    void loadTerrain(const Vec3f& pos);
     void instantiateActivePrefab();
     void cancelActivePrefab();
     void applyCurrentTransformToEntity();
@@ -151,7 +151,7 @@ SceneEditModeImpl::SceneEditModeImpl(EditorCore& core)
     .cursorDistance = m_core.getCursorDistance()
   };
 
-  loadCurrentCell();
+  loadTerrain(initialPos);
 }
 
 void SceneEditModeImpl::activate()
@@ -274,11 +274,7 @@ void SceneEditModeImpl::goToPosition(float x, float z)
 {
   cancelTransform();
 
-  auto cell = cellFromPosition({ x, 0.f, z });
-
-  if (!m_worldState.cells.contains(cell)) {
-    loadCell({ x, 0.f, z });
-  }
+  loadTerrain({ x, 0.f, z });
 
   auto& sysRender3d = m_core.engine().ecs().system<SysRender3d>();
   auto& camera = sysRender3d.camera();
@@ -607,7 +603,7 @@ void SceneEditModeImpl::saveChanges()
   bool didSave = false;
 
   for (auto& [ index, cell ] : m_worldState.cells) {
-    for (int i = 0; i < 6; ++i) {
+    for (uint32_t i = 0; i < 6; ++i) {
       auto& slice = cell.slices[i];
 
       if (slice.dirty) {
@@ -735,7 +731,7 @@ XmlNodePtr SceneEditModeImpl::writeEntitiesXml(const SliceState& slice,
   return xmlEntities;
 }
 
-void SceneEditModeImpl::saveChangesToSlice(const Vec3f& index, const SliceState& slice,
+void SceneEditModeImpl::saveChangesToSlice(const Vec3u& index, const SliceState& slice,
   std::map<std::string, EntityId>& prefabs)
 {
   std::stringstream ss;
@@ -773,11 +769,30 @@ void SceneEditModeImpl::cancelActivePrefab()
   m_cursorEntityId = NULL_ENTITY_ID;
 }
 
-void SceneEditModeImpl::loadCell(const Vec3f& pos)
+void SceneEditModeImpl::loadTerrain(const Vec3f& pos)
+{
+  auto cell = cellFromPosition(pos);
+
+  auto& info = m_core.engine().worldLoader().worldInfo();
+  int w = info.gridWidth;
+  int h = info.gridHeight;
+
+  for (int i = -1; i <= 1; ++i) {
+    for (int j = -1; j <= 1; ++j) {
+      Vec2i c = cell + Vec2i{ i, j };
+
+      if (c[0] >= 0 && c[0] < w && c[1] >= 0 && c[1] < h) {
+        if (!m_worldState.cells.contains(c)) {
+          loadCell(c);
+        }
+      }
+    }
+  }
+}
+
+void SceneEditModeImpl::loadCell(Vec2i cell)
 {
   auto& worldLoader = m_core.engine().worldLoader();
-
-  auto cell = cellFromPosition(pos);
 
   auto [ it, success ] = m_worldState.cells.insert_or_assign(cell, CellState{});
   assert(success);
@@ -789,12 +804,6 @@ void SceneEditModeImpl::loadCell(const Vec3f& pos)
   }
 
   m_eventEmitter->raise(static_cast<EventId>(Event::CellStateChange));
-}
-
-void SceneEditModeImpl::loadCurrentCell()
-{
-  auto& camera = m_core.engine().ecs().system<SysRender3d>().camera();
-  loadCell(camera.getPosition());
 }
 
 void SceneEditModeImpl::positionCursorEntity()

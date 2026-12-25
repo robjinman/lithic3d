@@ -460,8 +460,11 @@ std::ostream& operator<<(std::ostream& stream, const Matrix<T, ROWS, COLS>& m)
 using Vec2i = Vector<int, 2>;
 using Vec2u = Vector<uint32_t, 2>;
 using Vec2f = Vector<float, 2>;
-using Vec3f = Vector<float, 3>;
 using Vec3i = Vector<int, 3>;
+using Vec3u = Vector<uint32_t, 3>;
+using Vec3i = Vector<int, 3>;
+using Vec3u = Vector<uint32_t, 3>;
+using Vec3f = Vector<float, 3>;
 using Vec4f = Vector<float, 4>;
 using Mat2x2f = Matrix<float, 2, 2>;
 using Mat3x3f = Matrix<float, 3, 3>;

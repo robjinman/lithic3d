@@ -97,7 +97,7 @@ MainWindowImpl::MainWindowImpl(const wxString& title)
   constructRightPanel();
 
   m_outerSplitter->SplitVertically(m_leftPanel, m_innerSplitter, 300);
-  m_innerSplitter->SplitVertically(m_canvas, m_rightPanel, -300);
+  m_innerSplitter->SplitVertically(m_canvas, m_rightPanel, -520);
 
   SetSizer(m_vbox);
 
