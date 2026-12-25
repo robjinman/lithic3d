@@ -372,6 +372,7 @@ void SceneEditModeImpl::onMouseMove(float x, float y)
       camera.rotate(-dy * speed, dx * speed);
 
       m_core.recentreCursor();
+      m_core.onCameraMove();
     }
   }
 

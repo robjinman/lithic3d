@@ -47,6 +47,7 @@ class EditorCoreImpl : public EditorCore
     void onMouseLeftBtnUp() override;
     void onMouseMove(float x, float y) override;
     void onMouseScroll(bool up) override;
+    void onCameraMove() override;
 
     const lithic3d::InputState& inputState() const override;
 
@@ -157,6 +158,11 @@ void EditorCoreImpl::goToPosition(const Vec3f& pos)
 
   positionCursor();
 
+  m_eventEmitter->raise(static_cast<EventId>(Event::CameraMove));
+}
+
+void EditorCoreImpl::onCameraMove()
+{
   m_eventEmitter->raise(static_cast<EventId>(Event::CameraMove));
 }
 

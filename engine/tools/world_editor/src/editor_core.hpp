@@ -51,6 +51,7 @@ class EditorCore
     virtual void onMouseLeftBtnUp() = 0;
     virtual void onMouseMove(float x, float y) = 0;
     virtual void onMouseScroll(bool up) = 0;
+    virtual void onCameraMove() = 0;
 
     virtual const lithic3d::InputState& inputState() const = 0;
 

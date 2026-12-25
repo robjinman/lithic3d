@@ -5,6 +5,7 @@
 #include <wx/bitmap.h>
 #include <wx/generic/statbmpg.h>
 #include <wx/notebook.h>
+#include <iostream> // TODO
 
 using namespace lithic3d;
 
@@ -46,10 +47,10 @@ class MapPanelImpl : public MapPanel
     void constructLocalMap();
     void onClickWorld(wxMouseEvent& e);
     void onClickLocal(wxMouseEvent& e);
-    void updateWorldMap(const Vec3f& cameraPos);
-    void updateLocalMap(const Vec3f& cameraPos);
+    void updateWorldMap(const Vec3f& cameraPos, const Vec3f& cameraDir);
+    void updateLocalMap(const Vec3f& cameraPos, const Vec3f& cameraDir);
     Vec2i mapSizePx() const;
-    void renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& cameraPos);
+    void renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& cameraPos, const Vec3f& cameraDir);
     void renderLoadedCellsOnWorldMap(wxBitmap& bitmap, const std::vector<WorldCell>& cells);
 };
 
@@ -204,7 +205,39 @@ void MapPanelImpl::constructLocalMap()
   m_localMap->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { onClickLocal(e); });
 }
 
-void MapPanelImpl::renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& cameraPos)
+int round(float x)
+{
+  return static_cast<int>(x + 0.5f);
+}
+
+void drawPositionIndicator(wxMemoryDC& dc, float x, float y, Vec2f dir)
+{
+  dir = dir.normalise();
+
+  dc.SetPen(wxPen(wxColour{255, 255, 0}, 1));
+  dc.SetBrush(wxBrush(wxColour{255, 0, 0}));
+
+  float centreToLeadPointDistance = 6.f;
+  float totalLength = 12.f;
+  float baseWidth = 7.f;
+
+  Vec2f P{ x, y };
+  Vec2f leadPoint = P + dir * centreToLeadPointDistance;
+  Vec2f basePoint = P - dir * (totalLength - centreToLeadPointDistance);
+  Vec2f A = basePoint + Vec2f{ -dir[1], dir[0] } * 0.5f * baseWidth;
+  Vec2f B = basePoint + Vec2f{ dir[1], -dir[0] } * 0.5f * baseWidth;
+
+  std::array<wxPoint, 3> points = {
+    wxPoint{ round(leadPoint[0]), round(leadPoint[1]) },
+    wxPoint{ round(A[0]), round(A[1]) },
+    wxPoint{ round(B[0]), round(B[1]) }
+  };
+
+  dc.DrawPolygon(points.size(), points.data());
+}
+
+void MapPanelImpl::renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& cameraPos,
+  const Vec3f& cameraDir)
 {
   float worldW = m_worldInfo.gridWidth * m_worldInfo.cellWidth;
   float worldH = m_worldInfo.gridHeight * m_worldInfo.cellHeight;
@@ -219,14 +252,12 @@ void MapPanelImpl::renderPositionOnWorldMap(wxBitmap& bitmap, const Vec3f& camer
   float zPx = mapHPx * zWorld / worldH;
 
   wxMemoryDC dc{bitmap};
-  dc.SetPen(wxPen(wxColour{255, 255, 0}, 1));
-  dc.SetBrush(wxBrush(wxColour{255, 0, 0}));
-  dc.DrawCircle(static_cast<wxCoord>(xPx), static_cast<wxCoord>(zPx), 3);
+  drawPositionIndicator(dc, xPx, zPx, { cameraDir[0], cameraDir[2] });
 
   dc.SelectObject(wxNullBitmap);
 }
 
-void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos)
+void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos, const Vec3f& cameraDir)
 {
   auto cells = m_mode.loadedCells();
 
@@ -234,12 +265,12 @@ void MapPanelImpl::updateWorldMap(const Vec3f& cameraPos)
   wxBitmap bitmap = image;
 
   renderLoadedCellsOnWorldMap(bitmap, cells);
-  renderPositionOnWorldMap(bitmap, cameraPos);
+  renderPositionOnWorldMap(bitmap, cameraPos, cameraDir);
 
   m_worldMap->SetBitmap(bitmap);
 }
 
-void MapPanelImpl::updateLocalMap(const Vec3f& cameraPos)
+void MapPanelImpl::updateLocalMap(const Vec3f& cameraPos, const Vec3f& cameraDir)
 {
   auto cell = cellFromPosition(cameraPos);
   auto mapSize = mapSizePx();
@@ -272,9 +303,7 @@ void MapPanelImpl::updateLocalMap(const Vec3f& cameraPos)
   float zPx = dz * mapSize[1];
 
   wxMemoryDC dc{bitmap};
-  dc.SetPen(wxPen(wxColour{255, 255, 0}, 1));
-  dc.SetBrush(wxBrush(wxColour{255, 0, 0}));
-  dc.DrawCircle(static_cast<wxCoord>(xPx), static_cast<wxCoord>(zPx), 3);
+  drawPositionIndicator(dc, xPx, zPx, { cameraDir[0], cameraDir[2] });
 
   m_localMap->SetBitmap(bitmap);
 
@@ -285,9 +314,10 @@ void MapPanelImpl::update()
 {
   auto& sysRender3d = m_core.engine().ecs().system<SysRender3d>();
   auto& cameraPos = sysRender3d.camera().getPosition();
+  auto& cameraDir = sysRender3d.camera().getDirection();
 
-  updateWorldMap(cameraPos);
-  updateLocalMap(cameraPos);
+  updateWorldMap(cameraPos, cameraDir);
+  updateLocalMap(cameraPos, cameraDir);
 }
 
 void MapPanelImpl::renderLoadedCellsOnWorldMap(wxBitmap& bitmap,
